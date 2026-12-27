@@ -44,7 +44,8 @@ jobs:
           }
 
       - name: Install settings dependencies
-        run: pnpm --dir apps/settings install
+        working-directory: apps/settings
+        run: pnpm install --ignore-workspace
 
       - name: Build unsigned installer
         run: ./scripts/build-installer.ps1

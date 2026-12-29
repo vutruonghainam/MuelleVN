@@ -16,6 +16,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v4
         with:
+          token: ${{ secrets.SYNC_PAT }}
           ref: main
           fetch-depth: 0
 

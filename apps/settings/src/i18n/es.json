@@ -209,7 +209,7 @@
   "updatesError": "No se pudo comprobar. Revisa la conexión.",
   "updatesCheck": "Buscar",
   "diagnostics": "Copiar diagnóstico",
-  "diagnosticsHint": "Copia versión, pantallas y ajustes (sin datos personales) para reportar errores.",
+  "diagnosticsHint": "Copia versión, pantallas, ajustes y los últimos bloqueos (sin datos personales) para reportar errores.",
   "diagnosticsCopy": "Copiar",
   "diagnosticsCopied": "Copiado. Pégalo en tu reporte de error en GitHub.",
   "diagnosticsError": "No se pudo copiar. Inténtalo de nuevo.",

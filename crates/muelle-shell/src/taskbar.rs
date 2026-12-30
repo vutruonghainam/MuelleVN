@@ -109,6 +109,21 @@ pub fn needs_visibility_repair() -> bool {
     taskbars().into_iter().any(|hwnd| !is_ghosted(hwnd))
 }
 
+/// Whether the taskbars this process hid stopped hiding by themselves: still
+/// invisible, they keep an empty strip along the screen. Explorer does so when
+/// the displays come back one by one after sleep and it finds two of its
+/// taskbars on one edge (#462).
+///
+/// Asks Explorer, which may be busy: not for the UI thread.
+#[must_use]
+pub fn holds_empty_strip() -> bool {
+    !needs_visibility_repair() && lost_autohide(remembered(), autohide_enabled())
+}
+
+fn lost_autohide(held: Option<bool>, autohide: Option<bool>) -> bool {
+    held.is_some() && autohide == Some(false)
+}
+
 fn take_over_taskbars(bars: &[HWND], file: &std::path::Path) -> bool {
     // A logon task or mid-restart Explorer can expose Shell_TrayWnd before the
     // desktop shell (Progman / GetShellWindow) finishes initializing. Saving an
@@ -555,6 +570,15 @@ mod tests {
             bottom: 2160,
         };
         assert!(!contains(right, taskbar));
+    }
+
+    #[test]
+    fn only_a_taskbar_muelle_holds_can_lose_its_auto_hide() {
+        assert!(lost_autohide(Some(false), Some(false)));
+        assert!(!lost_autohide(Some(false), Some(true)));
+        // Never taken, or no Explorer to ask.
+        assert!(!lost_autohide(None, Some(false)));
+        assert!(!lost_autohide(Some(false), None));
     }
 
     #[test]

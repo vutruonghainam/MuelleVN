@@ -43,6 +43,8 @@ const hasSeed = (await getBuildDownloadCount()) !== null;
         <Icon name="arrow-up-right" size={16} />
       </Button>
     </div>
+
+    <CodeBlock lines={[download.winget]} label="WinGet" class="get-winget" />
   </div>
 
   <ol class="get-steps">

@@ -171,12 +171,12 @@ const raw = lines.join("\n");
     outline-offset: 2px;
   }
 
-  .m-term-ico-ok,
-  .m-term-copy[data-copied] .m-term-ico-copy {
+  .m-term-copy :global(.m-term-ico-ok),
+  .m-term-copy[data-copied] :global(.m-term-ico-copy) {
     display: none;
   }
 
-  .m-term-copy[data-copied] .m-term-ico-ok {
+  .m-term-copy[data-copied] :global(.m-term-ico-ok) {
     display: inline-block;
   }
 

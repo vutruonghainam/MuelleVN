@@ -978,6 +978,7 @@ impl MenuBar {
         // A panel still closing, as the island the click dismissed, would
         // take this one with it when its animation ends.
         self.cancel_panel_close();
+        self.yield_notice();
         // The panel tells the figure: the tip over its icon goes.
         if let Some(tip) = &mut self.status_tip {
             tip.cover(None, 0, String::new);

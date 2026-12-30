@@ -339,8 +339,8 @@ impl MenuBar {
                     }
                     return Ok(());
                 }
-                IslandAction::Toggle(_) if self.holds_notice() => return Ok(()),
                 IslandAction::Toggle(island) => {
+                    self.yield_notice();
                     self.panel = toggle_panel(self.panel, island);
                     if self.panel == Some(Island::Music)
                         && self.local_music_enabled
@@ -1129,7 +1129,15 @@ impl MenuBar {
             look.panel = None;
             self.build(gfx, &look)?;
         }
+        let closed = look.panel.is_none()
+            && (self.look.as_ref())
+                .and_then(|old| old.panel)
+                .is_some_and(|panel| panel != Island::Notice);
         self.look = Some(look);
+        if closed && self.widgets.claude_notices {
+            // One may have waited for the popup to close.
+            crate::claude::recheck();
+        }
         self.sync_mirrors(gfx);
         self.sync_music_meter();
         self.progress_tick(gfx)?;

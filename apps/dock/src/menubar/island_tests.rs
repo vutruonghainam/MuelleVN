@@ -2894,7 +2894,11 @@ fn native_notice_opens_and_closes_on_every_visible_bar() -> Result<()> {
     };
     let gfx = Gfx::new()?;
     let screen = system::primary_monitor().context("monitor")?.screen;
-    let mut bar = MenuBar::create(&gfx, false, false, MenuBarWidgets::default())?;
+    let widgets = MenuBarWidgets {
+        shelf: true,
+        ..MenuBarWidgets::default()
+    };
+    let mut bar = MenuBar::create(&gfx, false, false, widgets)?;
     bar.set_displays(&gfx, &[screen])?;
     let notice: crate::claude::Notice = serde_json::from_value(serde_json::json!({
         "key": "demo", "session": "demo", "kind": "Done", "project": "demo",
@@ -2915,6 +2919,29 @@ fn native_notice_opens_and_closes_on_every_visible_bar() -> Result<()> {
     bar.lend(0, |copy| copy.finish_panel_close(&gfx, None))?;
     for bar in [&bar, &bar.mirrors[0]] {
         assert!(bar.notice.is_none() && bar.panel.is_none());
+    }
+
+    // What the user opens takes the notice's place, also while it closes.
+    for closing in [false, true] {
+        bar.spread_notice(&gfx, Some(&notice))?;
+        assert!(up(&bar));
+        bar.notice_closing = closing;
+        if closing {
+            bar.open_icon_panel(&gfx, Island::Shelf)?;
+        } else {
+            bar.island_hits = vec![IslandHit {
+                bounds: (0.0, 0.0, 10.0, 10.0),
+                action: IslandAction::Toggle(Island::Shelf),
+            }];
+            bar.click(&gfx, 5.0, 5.0)?;
+        }
+        assert!(bar.notice.is_none() && bar.panel == Some(Island::Shelf));
+        assert!(bar.look.as_ref().is_some_and(|look| look.notice.is_none()));
+        bar.spread_notice(&gfx, None)?;
+        assert!(bar.panel == Some(Island::Shelf), "and stays open");
+        bar.dismiss_island(&gfx)?;
+        bar.finish_panel_close(&gfx, None)?;
+        assert!(bar.panel.is_none());
     }
 
     // A full-screen app on the primary display leaves the copy's.

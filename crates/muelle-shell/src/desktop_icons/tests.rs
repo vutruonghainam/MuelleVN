@@ -205,7 +205,26 @@ fn an_icon_is_known_by_its_parsing_name() {
         }
     };
     let named = named(&[icon]);
-    assert_eq!(named, vec![(this_pc.to_owned(), POINT { x: 3, y: 4 })]);
+    assert_eq!(
+        named,
+        vec![Some((this_pc.to_owned(), POINT { x: 3, y: 4 }))]
+    );
+}
+
+#[test]
+fn an_icon_without_a_name_does_not_give_its_place_to_the_next_ones() {
+    let now = [icon(1, 10, 10), icon(2, 10, 110), icon(3, 10, 210)];
+    let named = |name: &str, x: i32, y: i32| (name.to_owned(), POINT { x, y });
+    let names = [Some(named("a", 10, 10)), None, Some(named("c", 10, 210))];
+    let wanted = [
+        named("a", 1930, 10),
+        named("b", 1930, 110),
+        named("c", 1930, 210),
+    ];
+    assert_eq!(
+        remembered(&now, &names, &wanted),
+        vec![icon(1, 1930, 10), icon(3, 1930, 210)]
+    );
 }
 
 /// Reads Explorer's desktop view without moving anything: run by hand with
@@ -238,8 +257,8 @@ fn reads_the_desktop() {
     let timed = Instant::now();
     let named = named(&icons);
     println!("names: {} ms", timed.elapsed().as_millis());
-    assert_eq!(named.len(), icons.len());
-    let mut names: Vec<_> = named.iter().map(|(name, _)| name).collect();
+    let mut names: Vec<_> = named.iter().flatten().map(|(name, _)| name).collect();
+    assert_eq!(names.len(), icons.len());
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), icons.len(), "every icon has its own name");

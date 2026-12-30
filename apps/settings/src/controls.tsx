@@ -218,6 +218,8 @@ interface VisualChoicesProps<T extends string> {
     preview: ReactNode;
     detail?: string;
     hint?: string;
+    onRemove?: () => void;
+    removeLabel?: string;
   }[];
   onChange: (value: T) => void;
   /** Optional replay for a choice that is already selected. */
@@ -246,47 +248,85 @@ export function VisualChoices<T extends string>({
           gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))`,
         }}
       >
-        {options.map((option) => (
-          <label
-            className="visual-choice"
-            key={option.value}
-            title={option.hint}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onClick={() => {
-                if (value === option.value) onReselect?.(option.value);
-              }}
-              onChange={() => onChange(option.value)}
-            />
-            <span className="visual-choice-body">
-              <span className="visual-preview" aria-hidden="true">
-                {option.preview}
+        {options.map((option) => {
+          const content = (
+            <>
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={value === option.value}
+                onClick={() => {
+                  if (value === option.value) onReselect?.(option.value);
+                }}
+                onChange={() => onChange(option.value)}
+              />
+              <span className="visual-choice-body">
+                <span className="visual-preview" aria-hidden="true">
+                  {option.preview}
+                </span>
+                <span className="visual-choice-label">
+                  {option.label}
+                  <span className="visual-check" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="12" height="12">
+                      <path
+                        d="m4 8 2.5 2.5L12 5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </span>
+                {option.detail ? (
+                  <span className="visual-choice-detail">{option.detail}</span>
+                ) : null}
               </span>
-              <span className="visual-choice-label">
-                {option.label}
-                <span className="visual-check" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" width="12" height="12">
+            </>
+          );
+          if (option.onRemove) {
+            return (
+              <div className="visual-choice" key={option.value}>
+                <label className="visual-choice-tile" title={option.hint}>
+                  {content}
+                </label>
+                <button
+                  type="button"
+                  className="visual-choice-remove"
+                  aria-label={option.removeLabel}
+                  title={option.removeLabel}
+                  onClick={option.onRemove}
+                >
+                  <svg
+                    viewBox="0 0 12 12"
+                    width="9"
+                    height="9"
+                    aria-hidden="true"
+                  >
                     <path
-                      d="m4 8 2.5 2.5L12 5"
+                      d="M3 3l6 6M9 3l-6 6"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="2"
+                      strokeWidth="1.9"
                       strokeLinecap="round"
-                      strokeLinejoin="round"
                     />
                   </svg>
-                </span>
-              </span>
-              {option.detail ? (
-                <span className="visual-choice-detail">{option.detail}</span>
-              ) : null}
-            </span>
-          </label>
-        ))}
+                </button>
+              </div>
+            );
+          }
+          return (
+            <label
+              className="visual-choice"
+              key={option.value}
+              title={option.hint}
+            >
+              {content}
+            </label>
+          );
+        })}
       </div>
     </fieldset>
   );

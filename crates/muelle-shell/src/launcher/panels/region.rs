@@ -9,7 +9,8 @@ use windows::Win32::{
     Foundation::{HWND, RECT},
     Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgnBox, HGDIOBJ, SetWindowRgn},
     UI::WindowsAndMessaging::{
-        IsWindow, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+        GWL_EXSTYLE, GetWindowLongW, IsWindow, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER,
+        SetWindowPos, WS_EX_LAYOUTRTL,
     },
 };
 
@@ -104,12 +105,69 @@ fn scaled(cut: RECT, size: (i32, i32), ratio: f32) -> RECT {
 /// Win+N, at a size made for that display.
 static HOME: Mutex<Option<(isize, RECT)>> = Mutex::new(None);
 
+fn window_is_rtl(window: HWND) -> bool {
+    // SAFETY: Read-only style query on a window handle.
+    let style = unsafe { GetWindowLongW(window, GWL_EXSTYLE) } as u32;
+    style & WS_EX_LAYOUTRTL.0 != 0
+}
+
+/// Validates a captured Notification Center rect against the primary display's
+/// expected edge (right half in LTR, left half in RTL). If Windows reported a
+/// transient `(0, 0)` initialization rect or a stale secondary-display rect,
+/// falls back to the canonical primary edge so `restore()` never strands the
+/// Notification Center on the wrong side of the screen (#422).
+pub(super) fn sanitize_home(rect: RECT, primary: RECT, primary_work: RECT, rtl: bool) -> RECT {
+    let width = (rect.right - rect.left).max(0);
+    let height = (rect.bottom - rect.top).max(0);
+    let mid_x = primary.left + (primary.right - primary.left) / 2;
+    let center_x = rect.left + width / 2;
+    let center_y = rect.top + height / 2;
+    const SLOP: i32 = 64;
+    let on_primary_y = center_y >= primary.top && center_y < primary.bottom;
+    let on_expected_side = if rtl {
+        center_x <= mid_x && rect.left >= primary.left - SLOP
+    } else {
+        center_x >= mid_x && rect.right <= primary.right + SLOP
+    };
+    if width > 0 && height > 0 && on_primary_y && on_expected_side {
+        return rect;
+    }
+    let left = if rtl {
+        primary_work.left
+    } else {
+        primary_work
+            .right
+            .saturating_sub(width)
+            .max(primary_work.left)
+    };
+    let max_top = primary.bottom.saturating_sub(height).max(primary.top);
+    let top = primary_work
+        .bottom
+        .saturating_sub(height)
+        .clamp(primary.top, max_top);
+    RECT {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+    }
+}
+
 pub(super) fn leaving_home(window: HWND, rect: RECT) {
     let id = window.0 as isize;
+    let safe_rect = crate::system::primary_monitor().map_or(rect, |primary| {
+        let work = RECT {
+            left: primary.work_left,
+            top: primary.work_top,
+            right: primary.work_right,
+            bottom: primary.work_bottom,
+        };
+        sanitize_home(rect, primary.screen, work, window_is_rtl(window))
+    });
     if let Ok(mut home) = HOME.lock()
         && home.is_none_or(|(known, _)| known != id)
     {
-        *home = Some((id, rect));
+        *home = Some((id, safe_rect));
     }
 }
 
@@ -124,7 +182,7 @@ pub(super) fn hidden(window: HWND) {
 }
 
 pub(super) fn restore() {
-    let Some((id, home)) = HOME.lock().ok().and_then(|mut home| home.take()) else {
+    let Some((id, recorded)) = HOME.lock().ok().and_then(|mut home| home.take()) else {
         return;
     };
     let window = HWND(id as *mut _);
@@ -134,6 +192,15 @@ pub(super) fn restore() {
         if !IsWindow(Some(window)).as_bool() {
             return;
         }
+        let home = crate::system::primary_monitor().map_or(recorded, |primary| {
+            let work = RECT {
+                left: primary.work_left,
+                top: primary.work_top,
+                right: primary.work_right,
+                bottom: primary.work_bottom,
+            };
+            sanitize_home(recorded, primary.screen, work, window_is_rtl(window))
+        });
         SetWindowPos(
             window,
             None,
@@ -198,6 +265,38 @@ mod tests {
         assert_eq!(
             scaled(rect(0, 511, 480, 1020), (384, 816), 0.8),
             rect(0, 307, 384, 816)
+        );
+    }
+
+    #[test]
+    fn transient_left_edge_notification_rect_is_never_saved_as_ltr_home() {
+        let rect = |left, top, right, bottom| RECT {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        let primary = rect(0, 0, 1920, 1080);
+        let work = rect(0, 30, 1920, 1032);
+        // Valid LTR home on the right edge stays untouched.
+        let right_home = rect(1548, 0, 1908, 1032);
+        assert_eq!(sanitize_home(right_home, primary, work, false), right_home);
+        // Transient (0, 0) initial ShellExperienceHost rect must NOT become LTR home (#422).
+        let bogus_left = rect(0, 0, 360, 1032);
+        let sanitized = sanitize_home(bogus_left, primary, work, false);
+        assert_eq!(sanitized, rect(1560, 0, 1920, 1032));
+        // Secondary monitor rect (left of primary) also falls back to primary right edge.
+        let secondary_left = rect(-400, 30, -40, 1062);
+        assert_eq!(
+            sanitize_home(secondary_left, primary, work, false),
+            rect(1560, 0, 1920, 1032)
+        );
+        // RTL Windows keeps its Notification Center on the left edge.
+        let rtl_home = rect(12, 0, 372, 1032);
+        assert_eq!(sanitize_home(rtl_home, primary, work, true), rtl_home);
+        assert_eq!(
+            sanitize_home(right_home, primary, work, true),
+            rect(0, 0, 360, 1032)
         );
     }
 }

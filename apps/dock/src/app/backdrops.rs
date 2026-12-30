@@ -235,6 +235,7 @@ mod tests {
             REFRESH_TIMER,
             SYNC_TIMER,
             TASKBAR_TIMER,
+            STRIP_TIMER,
             TRIM_TIMER,
             BIN_TIMER,
             HIDE_TIMER,

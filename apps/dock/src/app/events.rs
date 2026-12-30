@@ -39,10 +39,10 @@ use super::{
     PBT_POWERSETTINGCHANGE, PINS_CHANGED, PINS_DELAY_MS, PINS_READ, PINS_TIMER, PREVIEW_TIMER,
     QUIET_CHANGED, REFRESH_DELAY_MS, REFRESH_TIMER, SHELL_HOOK, SPI_SETWORKAREA, SPRING_TIMER,
     STAND_IN_TIMER, START_FROM_KEY, STATUS_AUDIO_CHANGED, STATUS_BLUETOOTH_CHANGED,
-    STATUS_NETWORK_CHANGED, STATUS_REGISTRY_CHANGED, SWITCHER_TIMER, SYNC_DELAY_MS, SYNC_TIMER,
-    TASKBAR_CREATED, TASKBAR_DELAY_MS, TASKBAR_PREFS_CHANGED, TASKBAR_TAKEN, TASKBAR_TIMER,
-    TRIM_TIMER, UPDATE_TIMER, USAGE_CHANGED, USAGE_TIMER, WELCOME_TIMER, WM_MOUSELEAVE,
-    WM_POWERBROADCAST, app_busy,
+    STATUS_NETWORK_CHANGED, STATUS_REGISTRY_CHANGED, STRIP_DELAY_MS, STRIP_HELD, STRIP_TIMER,
+    SWITCHER_TIMER, SYNC_DELAY_MS, SYNC_TIMER, TASKBAR_CREATED, TASKBAR_DELAY_MS,
+    TASKBAR_PREFS_CHANGED, TASKBAR_TAKEN, TASKBAR_TIMER, TRIM_TIMER, UPDATE_TIMER, USAGE_CHANGED,
+    USAGE_TIMER, WELCOME_TIMER, WM_MOUSELEAVE, WM_POWERBROADCAST, app_busy,
     feedback::query_bin_in_background,
     lifecycle::{is_tracked, main_window},
     with_app, with_app_then,
@@ -200,7 +200,10 @@ pub(super) unsafe extern "system" fn on_win_event(
             if !shown {
                 launcher::start_hidden(hwnd);
             }
-            with_app("Inicio", |app| app.start_shown(shown));
+            let clear_anchor = with_app_value("Inicio", |app| app.start_shown(shown));
+            if let Some(anchor) = clear_anchor {
+                launcher::position_open_start(hwnd, anchor);
+            }
         }
         if child == 0 && event == EVENT_OBJECT_CLOAKED {
             launcher::search_hidden(hwnd);
@@ -1038,10 +1041,10 @@ pub(super) unsafe extern "system" fn wndproc(
             BACKDROP_PENDING.store(false, Ordering::Relaxed);
             with_app("cristal del fondo de pantalla", App::refresh_backdrops);
         }
-        // The guard's probe can land while the dock answers another call
-        // (it is sent, not posted): the dock is evidently alive, and the
-        // device is checked at the next probe.
-        HEALTH_CHECK if app_busy() => {}
+        // The guard's probe can land while the dock waits in another call
+        // (it is sent, not posted). Say which one: always the same means the
+        // dock is stuck in it. The device is checked at the next probe.
+        HEALTH_CHECK if app_busy() => return LRESULT(super::busy_with() as isize),
         HEALTH_CHECK => with_app("estado del dispositivo gráfico", |app| {
             app.gfx.check_device()
         }),
@@ -1105,8 +1108,20 @@ pub(super) unsafe extern "system" fn wndproc(
             unsafe { SetTimer(Some(hwnd), BIN_TIMER, BIN_DELAY_MS, None) };
         }
         WM_SETTINGCHANGE if w.0 == SPI_SETWORKAREA => {
-            muelle_shell::desktop_icons::work_area_changed()
+            muelle_shell::desktop_icons::work_area_changed();
+            if hwnd == main_window() {
+                // SAFETY: Our own live window; the same timer starts over.
+                unsafe { SetTimer(Some(hwnd), STRIP_TIMER, STRIP_DELAY_MS, None) };
+            }
         }
+        WM_TIMER if w.0 == STRIP_TIMER => {
+            // SAFETY: Our own timer.
+            unsafe {
+                let _ = KillTimer(Some(hwnd), STRIP_TIMER);
+            }
+            with_app("franja de la barra de Windows", App::check_strip);
+        }
+        STRIP_HELD => with_app("franja de la barra de Windows", App::repair_strip),
         WM_SETTINGCHANGE if w.0 == SPI_SETDESKWALLPAPER.0 as usize => {
             // FindWindow can return either dock HWND. Both must accept Settings'
             // notification; broadcast duplicates share one queued brush update.
@@ -1447,6 +1462,7 @@ pub(super) unsafe extern "system" fn wndproc(
             BACKDROP_HOST_REBUILD.store(true, Ordering::Relaxed);
             with_app("reanudar reserva de espacio", |app| {
                 app.taskbar_attempts = 0;
+                app.strip_repairs = 0;
                 app.weather_suspended(false);
                 app.weather_resumed()?;
                 app.resume_local_music();
@@ -1490,6 +1506,7 @@ pub(super) unsafe extern "system" fn wndproc(
             Ok(())
         }),
         APP_BADGES_CHANGED => with_app("insignias de Windows", |app| app.app_badges_changed()),
+        super::TRAY_APPS_CHANGED => with_app("apps en la bandeja", App::sync),
         QUIET_CHANGED => with_app("no molestar", |app| {
             if let Some(quiet) = &mut app.quiet {
                 quiet.update();
@@ -1507,6 +1524,7 @@ pub(super) unsafe extern "system" fn wndproc(
             crate::overlays::reclaim();
             with_app("Explorer reiniciado", |app| {
                 app.taskbar_attempts = 0;
+                app.strip_repairs = 0;
                 if let Some(bar) = &mut app.menubar {
                     // Its tray is another one, with every icon added again.
                     bar.tray_changed(&app.gfx, true)?;
@@ -1537,6 +1555,7 @@ pub(super) unsafe extern "system" fn wndproc(
             });
         }
         WM_DESTROY => {
+            muelle_shell::log::line("cierre: solicitado");
             with_app("cierre del dock", |app| {
                 app.stop_local_music();
                 Ok(())

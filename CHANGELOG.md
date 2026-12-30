@@ -12,6 +12,78 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### Español
 
+## [0.1.58]
+
+### English
+
+- An update no longer stops halfway with "Muelle is still running" when the Dock takes
+  a moment to close. If it ever has to stop, it leaves everything as it was.
+
+### Español
+
+- Una actualización ya no se queda a medias con «Muelle is still running» cuando el Dock
+  tarda un momento en cerrarse. Si alguna vez tiene que parar, deja todo como estaba.
+
+## [0.1.57]
+
+### English
+
+- Muelle can be installed with WinGet: `winget install CrafterStation.Muelle`.
+- **Save up to 8 custom mascots**: Settings now keeps multiple custom mascot designs
+  instead of replacing the previous one when you create or import another (#441).
+- Apps such as Muse and Glassify open again while Muelle runs: with 0.1.56 they could
+  crash as they started. Badges and progress of apps opened after Muelle reach the Dock
+  again, too (#442, #450, #458).
+- If the Dock gets stuck in the middle of an action, Muelle now notices and starts it
+  again by itself; before, it had to be ended by hand. The same if its memory grows out
+  of control, and the log says what it was doing (#453).
+- "Copy diagnostics" also brings the last times the Dock froze.
+- The day and date on the desktop no longer flickers or disappears behind the desktop
+  when minimizing or switching apps (#448). Its preview in Settings is also shown dimmed
+  before you turn it on.
+- Opening the Start menu with the Windows key now clears a bottom Dock instead of opening
+  on top of it (#293).
+- A pinned app that closes its window for good and stays in the notification area, such
+  as Unigram, keeps its dot in the Dock until it quits. Only apps that hid their window
+  did (#455).
+- When desktop icons go back to their display, one whose name cannot be read no longer
+  mixes up the places of the others (#460).
+- The live icons of the menu bar no longer stop when Windows brings its own taskbar
+  forward.
+- If the hidden Windows taskbar takes back its strip of the screen, as after waking with
+  two displays, Muelle notices and frees it (#462).
+- Claude Code's notices no longer get in the way: the island and the volume open with a
+  click while one shows, and a new one waits for the popup you have open to close.
+
+### Español
+
+- Muelle se puede instalar con WinGet: `winget install CrafterStation.Muelle`.
+- **Guarda hasta 8 mascotas personalizadas**: Ajustes ahora conserva varios diseños de
+  mascotas propias en lugar de reemplazar el anterior al crear o importar otro (#441).
+- Apps como Muse y Glassify vuelven a abrirse con Muelle en marcha: con la 0.1.56 podían
+  cerrarse al arrancar. También vuelven a llegar al Dock las insignias y el progreso de
+  las apps abiertas después de Muelle (#442, #450, #458).
+- Si el Dock se queda atascado en mitad de una acción, Muelle ahora lo nota y lo vuelve a
+  abrir solo; antes había que cerrarlo a mano. Lo mismo si su memoria crece sin control, y
+  el registro dice qué estaba haciendo (#453).
+- «Copiar diagnóstico» incluye también las últimas veces que el Dock se bloqueó.
+- El día y la fecha en el escritorio ya no parpadean ni desaparecen detrás del fondo al
+  minimizar o cambiar de app (#448). Su vista previa en Ajustes también se muestra
+  atenuada antes de activarla.
+- Abrir el menú Inicio con la tecla Windows ahora deja libre el Dock inferior en lugar de
+  abrirse encima (#293).
+- Una app fijada que cierra del todo su ventana y sigue en el área de notificación, como
+  Unigram, conserva su punto en el Dock hasta que se cierra. Antes solo lo hacían las que
+  ocultaban su ventana (#455).
+- Al devolver los iconos del escritorio a su pantalla, uno cuyo nombre no se puede leer
+  ya no mezcla los lugares de los demás (#460).
+- Los iconos en vivo de la barra superior ya no se paran cuando Windows pone delante su
+  propia barra de tareas.
+- Si la barra de Windows oculta vuelve a ocupar su franja de la pantalla, como al despertar
+  el PC con dos pantallas, Muelle lo nota y la libera (#462).
+- Los avisos de Claude Code ya no estorban: la isla y el volumen se abren con un clic
+  mientras hay uno, y uno nuevo espera a que cierres el panel que tengas abierto.
+
 ## [0.1.56]
 
 ### English

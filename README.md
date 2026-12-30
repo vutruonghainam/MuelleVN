@@ -113,6 +113,14 @@ restored when Muelle exits.
 (Windows 10 version 1903 or later, or Windows 11; 64-bit) or pick a version from
 [Releases](https://github.com/crafter-station/Muelle/releases).
 
+Or with WinGet, from a terminal:
+
+```powershell
+winget install CrafterStation.Muelle
+```
+
+Muelle then keeps itself up to date.
+
 1. Run `Muelle-Setup.exe`. It installs for your user only: no administrator
    rights, no wizard, about two seconds.
 2. Muelle is new, so Windows SmartScreen may not recognize it yet and say it

@@ -207,7 +207,7 @@
   "updatesError": "Suche fehlgeschlagen. Prüfe deine Verbindung.",
   "updatesCheck": "Prüfen",
   "diagnostics": "Diagnosedaten kopieren",
-  "diagnosticsHint": "Kopiert Version, Monitore und Einstellungen (ohne persönliche Daten) für Fehlerberichte.",
+  "diagnosticsHint": "Kopiert Version, Monitore, Einstellungen und die letzten Hänger (ohne persönliche Daten) für Fehlerberichte.",
   "diagnosticsCopy": "Kopieren",
   "diagnosticsCopied": "Kopiert. Füge die Daten in deinen Fehlerbericht auf GitHub ein.",
   "diagnosticsError": "Kopieren fehlgeschlagen. Versuche es erneut.",

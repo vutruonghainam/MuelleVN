@@ -891,7 +891,7 @@ impl Desktop {
             return;
         }
         let screens = screens(&displays());
-        let icons = named(&self.icons());
+        let icons: Vec<_> = named(&self.icons()).into_iter().flatten().collect();
         // Explorer moves the icons before a display change is announced.
         if icons.is_empty() || screens != self::screens(&displays()) || !quiet() {
             return;
@@ -917,18 +917,7 @@ impl Desktop {
                     .map(|memory| memory.wanted(&screens(&displays)))
                     .unwrap_or_default();
                 let now = self.icons();
-                let before: Vec<Icon> = now
-                    .iter()
-                    .zip(named(&now))
-                    .filter_map(|(icon, (name, _))| {
-                        let (_, at) = wanted.iter().find(|(known, _)| *known == name)?;
-                        Some(Icon {
-                            id: icon.id.clone(),
-                            at: *at,
-                        })
-                    })
-                    .collect();
-                self.put_back(&before)
+                self.put_back(&remembered(&now, &named(&now), &wanted))
             }
         }
     }
@@ -1053,8 +1042,29 @@ fn desktop_list() -> Option<HWND> {
     }
 }
 
-/// The icons by name. Names are worked out here, not in Explorer.
-fn named(icons: &[Icon]) -> Vec<memory::Named> {
+/// Where the icons that have a place in `wanted` belong. `names` has one entry
+/// for each of `now`, in the same order.
+fn remembered(
+    now: &[Icon],
+    names: &[Option<memory::Named>],
+    wanted: &[memory::Named],
+) -> Vec<Icon> {
+    now.iter()
+        .zip(names)
+        .filter_map(|(icon, named)| {
+            let (name, _) = named.as_ref()?;
+            let (_, at) = wanted.iter().find(|(known, _)| known == name)?;
+            Some(Icon {
+                id: icon.id.clone(),
+                at: *at,
+            })
+        })
+        .collect()
+}
+
+/// The icons by name, one entry for each: `None` where Windows gives no name.
+/// Empty without a desktop folder. Names are worked out here, not in Explorer.
+fn named(icons: &[Icon]) -> Vec<Option<memory::Named>> {
     // SAFETY: Each ID list lives in `icons` through its synchronous calls,
     // and `StrRetToStrW` frees what `GetDisplayNameOf` returned.
     unsafe {
@@ -1063,7 +1073,7 @@ fn named(icons: &[Icon]) -> Vec<memory::Named> {
         };
         icons
             .iter()
-            .filter_map(|icon| {
+            .map(|icon| {
                 let id = icon.id.as_ptr().cast::<ITEMIDLIST>();
                 let mut name = STRRET::default();
                 folder

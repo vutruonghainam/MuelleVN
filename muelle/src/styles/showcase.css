@@ -990,6 +990,11 @@
   margin-top: 30px;
 }
 
+.get .m-term.get-winget {
+  width: min(100%, 440px);
+  margin: 32px auto 0;
+}
+
 .get-steps {
   display: grid;
   gap: 18px;

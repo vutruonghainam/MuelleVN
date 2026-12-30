@@ -1861,10 +1861,59 @@ test("the user's own mascot is made before it is chosen, and stays saved when an
     view.fire(32);
     await settle();
     assert.deepEqual(view.calls, [
-      { mascotDesign: design, mascotCharacter: "custom" },
+      {
+        mascotDesign: design,
+        mascotDesigns: [design],
+        mascotCharacter: "custom",
+      },
     ]);
     assert.deepEqual(view.mascotPreviews, [true]);
-    assert.equal(picker().props.options.at(-1).label, "Pingu");
+    assert.equal(picker().props.options.at(-2).label, "Pingu");
+    assert.equal(picker().props.options.at(-1).value, "custom");
+
+    // Creating a second personalized mascot keeps the first one saved (#441).
+    const second = { name: "Owl" };
+    maker().props.onUse({ design: second, art: {} });
+    view.fire(32);
+    await settle();
+    assert.deepEqual(view.calls.at(-1), {
+      mascotDesign: second,
+      mascotDesigns: [design, second],
+      mascotCharacter: "custom",
+    });
+    assert.equal(picker().props.value, "custom:1");
+    assert.equal(picker().props.options.at(-3).label, "Pingu");
+    assert.equal(picker().props.options.at(-2).label, "Owl");
+
+    // Switching back to the first saved mascot activates it without overwriting the list.
+    picker().props.onChange("custom:0");
+    view.fire(32);
+    await settle();
+    assert.deepEqual(view.calls.at(-1), {
+      mascotDesign: design,
+      mascotCharacter: "custom",
+    });
+
+    // Removing the active saved mascot falls back to the remaining saved one.
+    picker().props.options.at(-3).onRemove();
+    view.fire(32);
+    await settle();
+    assert.deepEqual(view.calls.at(-1), {
+      mascotDesigns: [second],
+      mascotDesign: second,
+    });
+
+    // Removing the last saved mascot clears it and falls back to Santa.
+    picker().props.options.at(-2).onRemove();
+    view.fire(32);
+    await settle();
+    assert.deepEqual(view.calls.at(-1), {
+      mascotDesigns: [],
+      mascotDesign: null,
+      mascotCharacter: "santa",
+    });
+    assert.equal(maker(), undefined);
+
     picker().props.onChange("fox");
     view.fire(32);
     await settle();
@@ -1903,6 +1952,7 @@ test("a mascot chosen on the site is shown before it is used, also with the masc
       {
         mascot: true,
         mascotDesign: { name: "Linked" },
+        mascotDesigns: [{ name: "Linked" }],
         mascotCharacter: "custom",
       },
     ]);

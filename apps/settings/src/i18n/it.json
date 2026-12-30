@@ -209,7 +209,7 @@
   "updatesError": "Controllo non riuscito. Verifica la connessione.",
   "updatesCheck": "Controlla",
   "diagnostics": "Copia diagnostica",
-  "diagnosticsHint": "Copia versione, schermi e impostazioni (senza dati personali) per segnalare bug.",
+  "diagnosticsHint": "Copia versione, schermi, impostazioni e ultimi blocchi (senza dati personali) per segnalare bug.",
   "diagnosticsCopy": "Copia",
   "diagnosticsCopied": "Copiata. Incollala nella tua segnalazione su GitHub.",
   "diagnosticsError": "Copia non riuscita. Riprova.",

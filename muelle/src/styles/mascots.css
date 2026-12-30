@@ -345,7 +345,7 @@
   color: var(--color-mute);
   text-align: center;
 }
-.mg-more {
+.mg-button.mg-more:not([hidden]) {
   display: flex;
   margin: 32px auto 0;
 }

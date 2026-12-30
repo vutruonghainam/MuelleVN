@@ -36,6 +36,9 @@ impl MenuBar {
     pub fn claude_changed(&mut self, gfx: &Gfx) -> Result<Option<Notice>> {
         let outlet = if !self.widgets.claude_notices {
             Outlet::Nowhere
+        } else if self.browsing() || self.mirrors.iter().any(Self::browsing) {
+            // It waits for the popup the user has open to close.
+            Outlet::Hidden
         } else if self.visible || self.mirrors.iter().any(|bar| bar.visible) {
             Outlet::Shown
         } else {
@@ -107,6 +110,25 @@ impl MenuBar {
             self.notice = None;
             self.notice_closing = false;
         }
+    }
+
+    /// Whether the user has a popup of this bar open.
+    fn browsing(&self) -> bool {
+        self.visible && self.panel.is_some_and(|panel| panel != Island::Notice)
+    }
+
+    /// The user asks for something else in the bar: the notice makes room at
+    /// once, here and, once the primary bar rereads them, on the other bars.
+    pub(super) fn yield_notice(&mut self) {
+        let Some(notice) = self.notice.take() else {
+            return;
+        };
+        self.notice_closing = false;
+        if self.panel == Some(Island::Notice) {
+            self.panel = None;
+        }
+        claude::dismiss(&notice);
+        claude::recheck();
     }
 
     /// Whether a notice is up, so pointer movements must not close the popup.

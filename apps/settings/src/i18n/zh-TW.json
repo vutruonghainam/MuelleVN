@@ -209,7 +209,7 @@
   "updatesError": "無法檢查更新，請檢查網路連線。",
   "updatesCheck": "檢查",
   "diagnostics": "複製診斷資訊",
-  "diagnosticsHint": "複製版本、螢幕與設定（不含個人資料），方便回報問題。",
+  "diagnosticsHint": "複製版本、螢幕、設定與最近的當機紀錄（不含個人資料），方便回報問題。",
   "diagnosticsCopy": "複製",
   "diagnosticsCopied": "已複製。請貼上到 GitHub 上的錯誤報告中。",
   "diagnosticsError": "無法複製，請重試。",

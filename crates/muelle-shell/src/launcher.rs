@@ -119,6 +119,12 @@ pub fn open_start_menu_from(anchor: StartAnchor) {
     open_start_menu();
 }
 
+/// Moves an already-shown Start window so it clears a bottom dock on its
+/// display (e.g. when opened directly by the Windows key, issue #293).
+pub fn position_open_start(window: HWND, anchor: StartAnchor) {
+    panels::position_open_start(window, anchor);
+}
+
 /// Whether `window` is Start's own window, which Windows shows (uncloaks)
 /// when Start opens and hides (cloaks) when it closes.
 pub fn is_start_window(window: HWND) -> bool {

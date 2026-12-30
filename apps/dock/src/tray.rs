@@ -7,6 +7,8 @@
 mod fixture;
 #[path = "tray/native.rs"]
 mod native;
+#[path = "tray/open_apps.rs"]
+pub mod open_apps;
 #[path = "tray/order.rs"]
 pub mod order;
 #[path = "tray/registry.rs"]

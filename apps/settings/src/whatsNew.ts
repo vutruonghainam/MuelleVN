@@ -17,7 +17,8 @@ export interface FeatureAnnouncement extends FeatureAnnouncementMeta {
 }
 
 const ADOPTION_CHECKS: Readonly<Record<string, (config: Config) => boolean>> = {
-  "custom-mascots-0.1.55": (config) => Boolean(config.mascotDesign),
+  "custom-mascots-0.1.55": (config) =>
+    Boolean(config.mascotDesign || config.mascotDesigns?.length),
 };
 
 const BACKDROPS: Readonly<Record<string, string>> = {

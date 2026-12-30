@@ -84,7 +84,7 @@ Unlike legacy docks or closed-source paid tools, Muelle is written from scratch 
 
 ## 5. How to Install Muelle on Windows 11 or Windows 10
 
-1. Download `Muelle-Setup.exe` (~2.4 MB) from https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe. Muelle is not in the winget catalog yet, so download the installer directly.
+1. Download `Muelle-Setup.exe` (~2.4 MB) from https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe. Or run `winget install CrafterStation.Muelle` in a terminal and skip step 2; the catalog can be a few versions behind, and Muelle then updates itself.
 2. Run `Muelle-Setup.exe`. It installs per-user with no wizard and no administrator privileges required. (If Windows SmartScreen appears for a newly published build, click **More info → Run anyway**; see https://muelle.crafter.run/code-signing-policy for SignPath details.)
 3. Muelle starts immediately, replaces the taskbar with the glass Dock, and registers itself to start with Windows. Right-click the Dock and choose **Settings** to customize size, themes, auto-hide, menu bar, and search.
 

@@ -209,7 +209,7 @@
   "updatesError": "Could not check. Check your connection.",
   "updatesCheck": "Check",
   "diagnostics": "Copy diagnostics",
-  "diagnosticsHint": "Copies version, displays and settings (no personal data) for bug reports.",
+  "diagnosticsHint": "Copies version, displays, settings and recent freezes (no personal data) for bug reports.",
   "diagnosticsCopy": "Copy",
   "diagnosticsCopied": "Copied. Paste it into your bug report on GitHub.",
   "diagnosticsError": "Could not copy. Try again.",

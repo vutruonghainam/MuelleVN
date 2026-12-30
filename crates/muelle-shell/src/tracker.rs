@@ -11,7 +11,7 @@ use std::{
 
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT, WPARAM},
+        Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT, WPARAM},
         Graphics::Dwm::{
             DWM_CLOAKED_SHELL, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute,
         },
@@ -308,33 +308,35 @@ pub fn visible_rect(hwnd: isize) -> Option<RECT> {
 /// One process snapshot; only processes with the same file name are opened.
 #[must_use]
 pub fn is_running(app_id: &str) -> bool {
+    process_of(app_id).is_some()
+}
+
+/// The first process that runs the program `app_id`, as [`is_running`] looks
+/// for it.
+#[must_use]
+pub fn process_of(app_id: &str) -> Option<u32> {
     use windows::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
         TH32CS_SNAPPROCESS,
     };
     if app_id.starts_with(APPS_FOLDER) {
-        return false;
+        return None;
     }
-    let Some(name) = std::path::Path::new(app_id)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .map(str::to_lowercase)
-    else {
-        return false;
-    };
+    let name = std::path::Path::new(app_id)
+        .file_name()?
+        .to_str()?
+        .to_lowercase();
     // SAFETY: The snapshot is closed below; `entry` has its size set and
     // belongs to it.
     unsafe {
-        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-            return false;
-        };
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
         let mut entry = PROCESSENTRY32W {
             dwSize: size_of::<PROCESSENTRY32W>() as u32,
             ..Default::default()
         };
-        let mut found = false;
+        let mut found = None;
         let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
-        while more && !found {
+        while more && found.is_none() {
             let len = entry
                 .szExeFile
                 .iter()
@@ -342,13 +344,45 @@ pub fn is_running(app_id: &str) -> bool {
                 .unwrap_or(entry.szExeFile.len());
             if String::from_utf16_lossy(&entry.szExeFile[..len]).to_lowercase() == name {
                 found = process_image(entry.th32ProcessID)
-                    .is_some_and(|image| normalize_id(&image) == app_id);
+                    .filter(|image| normalize_id(image) == app_id)
+                    .map(|_| entry.th32ProcessID);
             }
             more = Process32NextW(snapshot, &mut entry).is_ok();
         }
         let _ = CloseHandle(snapshot);
         found
     }
+}
+
+/// The app a process belongs to, from the process alone: its package's app, or
+/// its program.
+#[must_use]
+pub fn process_app_id(pid: u32) -> Option<String> {
+    // SAFETY: The handle is closed before leaving the block.
+    let packaged = unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let packaged = packaged_app_id(process);
+        let _ = CloseHandle(process);
+        packaged
+    };
+    packaged.or_else(|| process_image(pid).map(|image| program_id(&image)))
+}
+
+/// The app a process of a package belongs to. `None` for other programs.
+///
+/// # Safety
+/// `process` must be open with `PROCESS_QUERY_LIMITED_INFORMATION`.
+unsafe fn packaged_app_id(process: HANDLE) -> Option<String> {
+    let mut buffer = [0u16; 1024];
+    let mut len = buffer.len() as u32;
+    // SAFETY: The buffer has the declared length.
+    unsafe { GetApplicationUserModelId(process, &mut len, Some(PWSTR(buffer.as_mut_ptr()))) }
+        .is_ok()
+        .then(|| {
+            // `len` includes the null terminator.
+            let aumid = String::from_utf16_lossy(&buffer[..len.saturating_sub(1) as usize]);
+            format!("{APPS_FOLDER}{aumid}")
+        })
 }
 
 /// The executable a process runs, if it can be queried.
@@ -904,24 +938,18 @@ fn resolve_app_id(hwnd: HWND) -> ResolvedApp {
             return ResolvedApp::Helper;
         }
 
-        len = buffer.len() as u32;
-        let resolved =
-            if GetApplicationUserModelId(process, &mut len, Some(PWSTR(buffer.as_mut_ptr())))
-                .is_ok()
-            {
-                // `len` includes the null terminator.
-                let aumid = String::from_utf16_lossy(&buffer[..len.saturating_sub(1) as usize]);
-                ResolvedApp::Id(format!("{APPS_FOLDER}{aumid}"))
-            } else if let Some(image) = image {
-                // A Control Panel item rundll32.exe runs is its own app.
-                ResolvedApp::Id(
-                    crate::control_panel::window_identity(process, &image)
-                        .or_else(|| desktop_window_identity(hwnd, &image))
-                        .unwrap_or_else(|| program_id(&image)),
-                )
-            } else {
-                ResolvedApp::Pending
-            };
+        let resolved = if let Some(id) = packaged_app_id(process) {
+            ResolvedApp::Id(id)
+        } else if let Some(image) = image {
+            // A Control Panel item rundll32.exe runs is its own app.
+            ResolvedApp::Id(
+                crate::control_panel::window_identity(process, &image)
+                    .or_else(|| desktop_window_identity(hwnd, &image))
+                    .unwrap_or_else(|| program_id(&image)),
+            )
+        } else {
+            ResolvedApp::Pending
+        };
         let _ = CloseHandle(process);
         resolved
     }

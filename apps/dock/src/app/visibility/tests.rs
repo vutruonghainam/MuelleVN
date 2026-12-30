@@ -75,6 +75,7 @@ impl Fixture {
             taskbar_retry: false,
             taskbar_attempts: 0,
             taskbar_repaired: None,
+            strip_repairs: 0,
             edge_free: false,
             fullscreen: false,
             behind_lock_screen: false,
@@ -102,6 +103,7 @@ impl Fixture {
             attention: Attention::default(),
             attention_enabled: false,
             app_badges: None,
+            tray_apps: None,
             quiet: None,
             badge_counts: HashMap::new(),
             assets: HashMap::new(),
@@ -587,6 +589,12 @@ fn native_a_taskbar_showing_again_is_hidden_once_per_retry_delay() -> Result<()>
         "after the retry delay it asks again"
     );
     join(app);
+    // A strip Explorer keeps taking is not fought over without end (#462).
+    for expected in [true, true, true, false] {
+        app.repair_strip()?;
+        assert_eq!(app.taskbar_worker.is_some(), expected);
+        join(app);
+    }
     Ok(())
 }
 
@@ -657,6 +665,24 @@ fn native_a_clicked_start_opens_beside_the_dock_at_rest_not_the_magnified_icon()
     let magnified = magnify(&stage.layout, app.cursor, 1.0, &stage.magnifier).rects[index];
     assert!(magnified.height > rect.height, "the icon is magnified");
     assert_eq!(app.start_anchor(), Some(rest));
+    assert_eq!(app.start_clear_anchor(stage.key.screen), Some(rest));
+
+    // A bottom dock without a Start icon still yields the same rested clearance y (#293).
+    app.config.show_start = false;
+    app.config.show_trash = true;
+    app.refresh()?;
+    let stage = app.stage.as_ref().context("a dock without Start")?;
+    let without_start = app
+        .start_clear_anchor(stage.key.screen)
+        .context("bottom dock clearance without Start icon")?;
+    assert_eq!(without_start.y, rest.y);
+    assert_eq!(without_start.side, muelle_shell::launcher::Side::Above);
+
+    // Side docks do not need Start lifted vertically.
+    app.config.dock_position = muelle_config::DockPosition::Left;
+    app.refresh()?;
+    let stage = app.stage.as_ref().context("a left dock")?;
+    assert_eq!(app.start_clear_anchor(stage.key.screen), None);
     Ok(())
 }
 

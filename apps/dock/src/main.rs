@@ -203,6 +203,9 @@ fn run_dock(recovered: bool) -> Result<()> {
     muelle_shell::desktop_icons::recover();
     muelle_shell::desktop_icons::remember();
     let result = initialize_dock();
+    // An update waits for this exit: the log tells what held it up.
+    let closing = std::time::Instant::now();
+    muelle_shell::log::line("cierre: interfaz terminada");
     if let Err(error) = &result {
         recovery::graphics_error(error);
         muelle_shell::log::line(&format!(
@@ -216,6 +219,10 @@ fn run_dock(recovered: bool) -> Result<()> {
     // the process, and the thread putting them back, end.
     muelle_shell::desktop_icons::finish();
     muelle_shell::desktop_icons::forget();
+    muelle_shell::log::line(&format!(
+        "cierre: escritorio devuelto en {} ms",
+        closing.elapsed().as_millis()
+    ));
     muelle_shell::log::flush();
     result
 }

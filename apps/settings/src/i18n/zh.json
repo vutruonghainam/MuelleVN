@@ -209,7 +209,7 @@
   "updatesError": "无法检查更新，请检查网络连接。",
   "updatesCheck": "检查",
   "diagnostics": "复制诊断信息",
-  "diagnosticsHint": "复制版本、屏幕和设置（不含个人信息），用于反馈问题。",
+  "diagnosticsHint": "复制版本、屏幕、设置和最近的卡死记录（不含个人信息），用于反馈问题。",
   "diagnosticsCopy": "复制",
   "diagnosticsCopied": "已复制。请粘贴到 GitHub 上的错误报告中。",
   "diagnosticsError": "无法复制，请重试。",

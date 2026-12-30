@@ -43,7 +43,7 @@ use windows::{
             WindowsAndMessaging::{
                 ChangeWindowMessageFilterEx, CopyIcon, CreateWindowExW, DefWindowProcW,
                 DestroyIcon, DestroyWindow, DispatchMessageW, EVENT_OBJECT_LOCATIONCHANGE,
-                EVENT_OBJECT_SHOW, FindWindowExW, FindWindowW, GetWindowRect,
+                EVENT_OBJECT_REORDER, EVENT_OBJECT_SHOW, FindWindowExW, FindWindowW, GetWindowRect,
                 GetWindowThreadProcessId, HICON, HWND_TOPMOST, InSendMessage, IsWindow, MSG,
                 MSGFLT_ALLOW, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, OBJID_WINDOW,
                 PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, QS_ALLINPUT,
@@ -207,6 +207,22 @@ pub fn taskbar() -> Option<HWND> {
     }
 }
 
+/// Every [`Feed`] standing now, of this process or another.
+pub(crate) fn feeds() -> Vec<HWND> {
+    let mut found = Vec::new();
+    let mut previous = None;
+    // SAFETY: Read-only window lookups, bounded: the order may change meanwhile.
+    while found.len() < 8
+        && let Ok(window) = unsafe { FindWindowExW(None, previous, w!("Shell_TrayWnd"), None) }
+    {
+        if is_feed(window) {
+            found.push(window);
+        }
+        previous = Some(window);
+    }
+    found
+}
+
 fn is_feed(window: HWND) -> bool {
     let mut title = [0u16; 32];
     // SAFETY: Reads the caption kept by Windows: no message is sent to the
@@ -359,7 +375,9 @@ fn run(
 
 /// Puts the feed before Explorer's taskbar and in the same place, if it is
 /// not: Windows works out where a tray icon is from this window's corner.
+/// Apps also look in it for the task band.
 fn come_first(window: HWND) {
+    crate::taskband::mirror(window);
     // SAFETY: Moves only our window, never shown.
     unsafe {
         let (mut theirs, mut ours) = (RECT::default(), RECT::default());
@@ -389,16 +407,23 @@ fn come_first(window: HWND) {
     }
 }
 
+/// Whether a notice of the taskbar's thread may mean that it moved or went
+/// before the feed. Of a new order Windows tells on the desktop, not on the
+/// window that came forward.
+fn may_move(event: u32, object: i32) -> bool {
+    event == EVENT_OBJECT_REORDER || object == OBJID_WINDOW.0
+}
+
 unsafe extern "system" fn taskbar_moved(
     _: HWINEVENTHOOK,
-    _: u32,
+    event: u32,
     _: HWND,
     object: i32,
     _: i32,
     _: u32,
     _: u32,
 ) {
-    if object == OBJID_WINDOW.0
+    if may_move(event, object)
         && let Some(window) = DESK.with_borrow(|desk| desk.as_ref().map(|desk| desk.window))
     {
         come_first(window);
@@ -450,6 +475,7 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
             LRESULT(0)
         }
         WM_DESTROY => {
+            crate::taskband::unmirror(window);
             // SAFETY: Ends this thread's own loop.
             unsafe { PostQuitMessage(0) };
             LRESULT(0)
@@ -483,18 +509,24 @@ unsafe fn hand_on(message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
                     ..*data
                 };
                 let answer = ask(taskbar, message, w, LPARAM(&raw const data as isize));
-                lent.give_back();
-                return answer;
+                // A slow Explorer may still write there: those few bytes are
+                // left to its process, not freed under it.
+                if answer.is_some() {
+                    lent.give_back();
+                }
+                return answer.unwrap_or_default();
             }
         }
-        ask(taskbar, message, w, l)
+        ask(taskbar, message, w, l).unwrap_or_default()
     }
 }
 
-unsafe fn ask(taskbar: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+/// None if no answer came in [`ANSWER_LIMIT`]: Explorer may still take the
+/// message later.
+unsafe fn ask(taskbar: HWND, message: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
     let mut answer = 0;
     // SAFETY: What `l` may point at is upheld by the caller for the call.
-    unsafe {
+    let answered = unsafe {
         SendMessageTimeoutW(
             taskbar,
             message,
@@ -503,9 +535,9 @@ unsafe fn ask(taskbar: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
             SMTO_ABORTIFHUNG,
             ANSWER_LIMIT,
             Some(&raw mut answer),
-        );
-    }
-    LRESULT(answer as isize)
+        )
+    };
+    (answered.0 != 0).then_some(LRESULT(answer as isize))
 }
 
 /// The `APPBARDATA` that Explorer fills in for a program. It is not in the
@@ -592,7 +624,7 @@ mod tests {
             ABM_GETSTATE, ABM_GETTASKBARPOS, APPBARDATA, NIF_TIP, NOTIFYICONDATAW,
             NOTIFYICONIDENTIFIER, SHAppBarMessage, Shell_NotifyIconGetRect, Shell_NotifyIconW,
         },
-        WindowsAndMessaging::{CreateIcon, WINDOW_EX_STYLE, WINDOW_STYLE},
+        WindowsAndMessaging::{CreateIcon, GetPropW, WINDOW_EX_STYLE, WINDOW_STYLE},
     };
 
     use super::*;
@@ -625,6 +657,54 @@ mod tests {
             given(read_notice(&message(NIM_DELETE.0, NIF_GUID.0))),
             Some((Identity::Guid(guid), 0x1234, None))
         );
+    }
+
+    /// The program behind the window never looks at its messages.
+    #[test]
+    fn an_answer_that_never_comes_is_told_apart() -> Result<(), Box<dyn std::error::Error>> {
+        let (send, made) = mpsc::channel();
+        let (wake, asleep) = mpsc::channel::<()>();
+        let sleeper = thread::spawn(move || {
+            // SAFETY: A hidden window of this thread, destroyed below.
+            let window = unsafe {
+                CreateWindowExW(
+                    WINDOW_EX_STYLE::default(),
+                    w!("STATIC"),
+                    w!("prueba"),
+                    WINDOW_STYLE::default(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            };
+            let _ = send.send(window.as_ref().map_or(0, |window| window.0 as isize));
+            let _ = asleep.recv();
+            if let Ok(window) = window {
+                // SAFETY: Destroyed once, on its own thread.
+                let _ = unsafe { DestroyWindow(window) };
+            }
+        });
+        let window = HWND(made.recv()? as _);
+        assert!(!window.is_invalid());
+        // SAFETY: A message without data to a window of this test.
+        let answer = unsafe { ask(window, WM_USER, WPARAM(0), LPARAM(0)) };
+        let _ = wake.send(());
+        assert!(sleeper.join().is_ok());
+        assert!(answer.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_order_is_heard_although_it_is_told_on_the_desktop() {
+        use windows::Win32::UI::WindowsAndMessaging::{OBJID_CARET, OBJID_CLIENT};
+        assert!(may_move(EVENT_OBJECT_REORDER, OBJID_CLIENT.0));
+        assert!(may_move(EVENT_OBJECT_LOCATIONCHANGE, OBJID_WINDOW.0));
+        assert!(!may_move(EVENT_OBJECT_LOCATIONCHANGE, OBJID_CARET.0));
     }
 
     #[test]
@@ -670,6 +750,41 @@ mod tests {
         Ok(text
             .lines()
             .find_map(|line| Some(line.split_once("bars ")?.1.to_owned())))
+    }
+
+    /// What an app does before it badges its button or leaves the taskbar.
+    /// With no task band in the window it finds, Windows answers `E_NOTIMPL`
+    /// and WinUI apps crash as they start (#442).
+    #[test]
+    #[ignore = "stands before Explorer's taskbar for a moment"]
+    fn native_apps_still_reach_the_task_band() -> Result<(), Box<dyn std::error::Error>> {
+        use windows::Win32::{
+            System::Com::{
+                CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            },
+            UI::Shell::{ITaskbarList, TaskbarList},
+        };
+        // SAFETY: COM on this test's own thread; the calls only look for the band.
+        let reach = || unsafe {
+            let list: ITaskbarList = CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER)?;
+            list.HrInit()
+        };
+        // SAFETY: As above.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
+        let feed = Feed::start(|| {}).ok_or("no feed")?;
+        // SAFETY: Read-only window lookup.
+        let first = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }?;
+        assert!(is_feed(first), "the feed is found first");
+        let reached = reach();
+        // SAFETY: Read-only lookups.
+        let same = unsafe {
+            let name = w!("TaskbandHWND");
+            GetPropW(first, name) == GetPropW(taskbar().ok_or("no taskbar")?, name)
+        };
+        drop(feed);
+        reached?;
+        assert!(same, "apps reach whoever Explorer's taskbar points at");
+        Ok(())
     }
 
     /// Run by hand: for about two seconds every tray message of the desktop
@@ -759,11 +874,14 @@ mod tests {
             let removed = Shell_NotifyIconW(NIM_DELETE, &raw const data).as_bool();
             let _ = DestroyWindow(owner);
             thread::sleep(Duration::from_secs(1));
-            let still_first = first().is_ok_and(is_feed);
+            let ours = HWND(feed.window as _);
+            let still_first = first().is_ok_and(|window| window == ours);
             let forgotten = feed.picture(&identity).is_none();
             drop(feed);
             let gone = Instant::now();
-            while first().is_ok_and(is_feed) && gone.elapsed() < Duration::from_secs(2) {
+            while first().is_ok_and(|window| window == ours)
+                && gone.elapsed() < Duration::from_secs(2)
+            {
                 thread::sleep(Duration::from_millis(5));
             }
             println!("handed back in {:?}", gone.elapsed());
@@ -774,7 +892,9 @@ mod tests {
                 "{place:?} {bar:?}"
             );
             assert!(removed && forgotten && still_first);
-            assert_eq!(first()?, explorer);
+            // Or the feed of the Muelle this PC runs.
+            let next = first()?;
+            assert!(next == explorer || (next != ours && is_feed(next)));
         }
         Ok(())
     }

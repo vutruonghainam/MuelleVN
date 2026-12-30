@@ -35,6 +35,10 @@ import {
   type IconProblem,
   type MascotArt,
   type MenuBarIcon,
+  addMascotDesign,
+  mascotDesignKey,
+  removeMascotDesign,
+  savedMascotDesigns,
   linkedMascot,
   readMascot,
   menuIconPreview,
@@ -194,23 +198,43 @@ export function App() {
   const pendingMascotPreview = useRef(false);
   const [makingMascot, setMakingMascot] = useState(false);
   const [mascotLink, setMascotLink] = useState<string | null>(null);
-  const [ownMascot, setOwnMascot] = useState<MascotArt | null>(null);
+  const [ownMascots, setOwnMascots] = useState<Record<string, MascotArt>>({});
+  const ownMascotsRef = useRef<Record<string, MascotArt>>({});
+  ownMascotsRef.current = ownMascots;
   const mascotDesign = config?.mascotDesign ?? null;
+  const savedMascots = savedMascotDesigns(config);
+  const savedMascotKeys = savedMascots.map(mascotDesignKey).join("\0");
   useEffect(() => {
-    if (!mascotDesign) return setOwnMascot(null);
+    const designs = savedMascotDesigns(config);
+    const activeKeys = new Set(designs.map(mascotDesignKey));
+    setOwnMascots((current) => {
+      let changed = false;
+      const next: Record<string, MascotArt> = {};
+      for (const [key, art] of Object.entries(current)) {
+        if (activeKeys.has(key)) next[key] = art;
+        else changed = true;
+      }
+      return changed ? next : current;
+    });
+    if (designs.length === 0) return;
     let current = true;
-    readMascot(JSON.stringify(mascotDesign)).then(
-      ({ art }) => {
-        if (current) setOwnMascot(art);
-      },
-      () => {
-        if (current) setOwnMascot(null);
-      },
-    );
+    for (const design of designs) {
+      const key = mascotDesignKey(design);
+      if (ownMascotsRef.current[key]) continue;
+      readMascot(key).then(
+        ({ art }) => {
+          if (!current) return;
+          setOwnMascots((prev) =>
+            prev[key] ? prev : { ...prev, [key]: art },
+          );
+        },
+        () => {},
+      );
+    }
     return () => {
       current = false;
     };
-  }, [mascotDesign]);
+  }, [savedMascotKeys]);
   const writes = useRef(Promise.resolve(true));
   const autostartWrites = useRef(Promise.resolve());
   const autostartConfirmed = useRef(false);
@@ -517,11 +541,54 @@ export function App() {
     }
   };
 
-  /** The user's own mascot opens where it is made, also before there is one. */
-  const chooseMascot = (mascotCharacter: MascotCharacter) => {
-    setMakingMascot(mascotCharacter === "custom");
-    if (mascotCharacter !== "custom" || mascotDesign)
-      update({ mascotCharacter }, true);
+  const activeCustomIndex = mascotDesign
+    ? savedMascots.findIndex(
+        (design) => mascotDesignKey(design) === mascotDesignKey(mascotDesign),
+      )
+    : -1;
+  const mascotChoiceValue =
+    config?.mascotCharacter === "custom"
+      ? activeCustomIndex >= 0
+        ? `custom:${activeCustomIndex}`
+        : "custom"
+      : (config?.mascotCharacter ?? "santa");
+
+  /** The user's own mascots open where they are made, also before there is one. */
+  const chooseMascot = (choice: string) => {
+    if (choice === "custom") {
+      setMakingMascot(true);
+      return;
+    }
+    if (choice.startsWith("custom:")) {
+      const index = Number(choice.slice(7));
+      const selected = savedMascots[index];
+      setMakingMascot(true);
+      if (selected) {
+        update(
+          { mascotDesign: selected, mascotCharacter: "custom" },
+          true,
+        );
+      }
+      return;
+    }
+    setMakingMascot(false);
+    update({ mascotCharacter: choice as MascotCharacter }, true);
+  };
+
+  const removeSavedMascot = (index: number) => {
+    const patch = removeMascotDesign(
+      savedMascots,
+      index,
+      mascotDesign,
+      config?.mascotCharacter,
+    );
+    if (patch.mascotDesign === null) setMakingMascot(false);
+    const activeChanged =
+      "mascotCharacter" in patch ||
+      (patch.mascotDesign && mascotDesign
+        ? mascotDesignKey(patch.mascotDesign) !== mascotDesignKey(mascotDesign)
+        : patch.mascotDesign !== mascotDesign);
+    update(patch, activeChanged);
   };
 
   const changeAutostart = useCallback((enabled: boolean) => {
@@ -1417,11 +1484,11 @@ export function App() {
                   />
                 </Row>
                 <SubRow label={t.mascotCharacter} stacked open={config.mascot}>
-                  <VisualChoices<MascotCharacter>
+                  <VisualChoices<string>
                     label={t.mascotCharacter}
                     hideLabel
                     columns={4}
-                    value={config.mascotCharacter ?? "santa"}
+                    value={mascotChoiceValue}
                     options={[
                       {
                         value: "santa",
@@ -1493,16 +1560,32 @@ export function App() {
                           />
                         ),
                       },
+                      ...savedMascots.map((design, index) => {
+                        const key = mascotDesignKey(design);
+                        const art = ownMascots[key];
+                        return {
+                          value: `custom:${index}`,
+                          label: design.name || t.mascotOwn,
+                          onRemove: () => removeSavedMascot(index),
+                          removeLabel: `${t.mascotPublishedRemove} ${design.name || t.mascotOwn}`,
+                          preview: art ? (
+                            <MascotPreview
+                              character="custom"
+                              art={art}
+                              enabled={animations && config.mascot}
+                            />
+                          ) : (
+                            <span
+                              className="preview-screen preview-screen-mascot"
+                              data-character="custom"
+                            />
+                          ),
+                        };
+                      }),
                       {
                         value: "custom",
-                        label: mascotDesign?.name || t.mascotOwn,
-                        preview: ownMascot ? (
-                          <MascotPreview
-                            character="custom"
-                            art={ownMascot}
-                            enabled={animations && config.mascot}
-                          />
-                        ) : (
+                        label: t.mascotOwn,
+                        preview: (
                           <span
                             className="preview-screen preview-screen-mascot"
                             data-character="custom"
@@ -1544,12 +1627,22 @@ export function App() {
                         saved={mascotDesign}
                         link={mascotLink}
                         enabled={animations}
-                        onUse={({ design }) => {
+                        onUse={({ design, art }) => {
                           setMascotLink(null);
+                          const key = mascotDesignKey(design);
+                          ownMascotsRef.current = {
+                            ...ownMascotsRef.current,
+                            [key]: art,
+                          };
+                          setOwnMascots((prev) => ({ ...prev, [key]: art }));
                           update(
                             {
                               ...(config.mascot ? {} : { mascot: true }),
                               mascotDesign: design,
+                              mascotDesigns: addMascotDesign(
+                                savedMascots,
+                                design,
+                              ),
                               mascotCharacter: "custom",
                             },
                             true,

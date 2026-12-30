@@ -333,9 +333,13 @@ pub struct Config {
     /// Which one: Claude's crab by default, the cat, the fox, the capybara,
     /// the mochi or the girl.
     pub mascot_character: MascotCharacter,
-    /// The mascot the user made with an AI, kept while another one is chosen.
+    /// The active mascot the user made with an AI, kept while another one is chosen.
     #[serde(deserialize_with = "crate::mascot_design::saved")]
     pub mascot_design: Option<MascotDesign>,
+    /// Saved custom mascots so creating or importing another does not overwrite
+    /// earlier ones (issue #441), bounded by `MAX_CUSTOM_MASCOTS`.
+    #[serde(default, deserialize_with = "crate::mascot_design::saved_list")]
+    pub mascot_designs: Vec<MascotDesign>,
     /// Keep a lively companion on the visible Dock between events, visiting
     /// the menu bar now and then. On by default; does not prevent automatic
     /// hiding or animate in energy saver.
@@ -599,6 +603,8 @@ impl Config {
             .map(|file| file.trim().to_owned())
             .filter(|file| !file.is_empty());
         self.search = self.search.sanitized();
+        self.mascot_designs =
+            crate::mascot_design::sanitize_list(self.mascot_designs, self.mascot_design.as_ref());
         self.desktop_date = self.desktop_date.sanitized();
         self.desktop_date_place = self.desktop_date_place.sanitized();
         self.weather_location = self.weather_location.filter(|location| location.valid());
@@ -804,6 +810,7 @@ impl Default for Config {
             mascot: true,
             mascot_character: MascotCharacter::Santa,
             mascot_design: None,
+            mascot_designs: Vec::new(),
             mascot_always_visible: true,
             mascot_break_reminder: false,
             check_updates: true,

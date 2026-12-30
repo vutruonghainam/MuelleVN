@@ -14,7 +14,7 @@ import "@/styles/showcase.css";
 // the same download as the home page, plus what you need before and after it.
 const title = "Download Muelle: Free Mac Dock for Windows 11 & 10";
 const description =
-  "Download Muelle, the free open-source macOS dock and Mac-style taskbar for Windows 11 and 10. 2.4 MB, no admin rights, silent install and verifiable builds.";
+  "Download Muelle, the free open-source macOS dock and Mac-style taskbar for Windows 11 and 10. 2.4 MB, no admin rights, winget or silent install.";
 const path = "/download";
 const canonical = new URL(path, site.url).href;
 const home = new URL("/", site.url).href;
@@ -56,6 +56,10 @@ const sections = [
 ] as const;
 
 const faqs: FaqItem[] = [
+  {
+    question: "Can I install Muelle with winget?",
+    answer: `Yes. Open a terminal and run ${download.winget}. WinGet checks the installer's hash before running it. The catalog can be a few versions behind; Muelle then updates itself to the newest one.`,
+  },
   {
     question: "Is Muelle free to download?",
     answer:

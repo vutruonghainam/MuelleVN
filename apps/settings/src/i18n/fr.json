@@ -209,7 +209,7 @@
   "updatesError": "Vérification impossible. Vérifiez votre connexion.",
   "updatesCheck": "Rechercher",
   "diagnostics": "Copier le diagnostic",
-  "diagnosticsHint": "Copie version, écrans et réglages (sans données personnelles) pour un rapport de bug.",
+  "diagnosticsHint": "Copie version, écrans, réglages et derniers blocages (sans données personnelles) pour un rapport de bug.",
   "diagnosticsCopy": "Copier",
   "diagnosticsCopied": "Copié. Collez-le dans votre rapport de bug sur GitHub.",
   "diagnosticsError": "Copie impossible. Réessayez.",

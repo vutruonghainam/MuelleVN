@@ -209,7 +209,7 @@
   "updatesError": "확인하지 못했습니다. 인터넷 연결을 확인하세요.",
   "updatesCheck": "확인",
   "diagnostics": "진단 정보 복사",
-  "diagnosticsHint": "오류 제보용으로 버전, 디스플레이, 설정을 복사합니다(개인정보 제외).",
+  "diagnosticsHint": "오류 제보용으로 버전, 디스플레이, 설정, 최근 멈춤 기록을 복사합니다(개인정보 제외).",
   "diagnosticsCopy": "복사",
   "diagnosticsCopied": "복사했습니다. GitHub 버그 보고서에 붙여 넣으세요.",
   "diagnosticsError": "복사할 수 없습니다. 다시 시도하세요.",

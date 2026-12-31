@@ -6,7 +6,7 @@ mod ink;
 
 pub use ink::{Area, Sample, choose, is_light, needs_sample};
 
-use muelle_config::{DateFormat, DesktopDate};
+use muelle_config::{DateFormat, DesktopDate, Language};
 use serde::Serialize;
 use windows::{
     Win32::{
@@ -29,7 +29,17 @@ pub struct Words {
 /// Today and now, in the language of the user's Windows region.
 #[must_use]
 pub fn words(settings: &DesktopDate) -> Words {
-    let locale = system::user_locale().unwrap_or_default();
+    words_for_language(settings, Language::Auto)
+}
+
+/// Today and now, following the selected Muelle `language` when supported
+/// (otherwise falling back to the Windows regional format).
+#[must_use]
+pub fn words_for_language(settings: &DesktopDate, language: Language) -> Words {
+    let locale = match language {
+        Language::Vi => "vi-VN".to_owned(),
+        _ => system::user_locale().unwrap_or_default(),
+    };
     let case = |text: String| {
         if settings.uppercase {
             uppercase(&text, &locale)
@@ -37,6 +47,31 @@ pub fn words(settings: &DesktopDate) -> Words {
             text
         }
     };
+    let time = if settings.show_time {
+        format!("- {} -", system::clock_time(false))
+    } else {
+        String::new()
+    };
+
+    if language == Language::Vi
+        && let Some((day_num, month_num, year_num)) = numeric_date()
+    {
+        let day = vi_weekday(day_num, month_num, year_num).to_owned();
+        let date = if settings.show_date {
+            match settings.format {
+                DateFormat::Styled => format!("{day_num} tháng {month_num}, {year_num}"),
+                DateFormat::Regional => format!("{day_num:02}/{month_num:02}/{year_num}"),
+            }
+        } else {
+            String::new()
+        };
+        return Words {
+            day: case(day),
+            date: case(date),
+            time: case(time),
+        };
+    }
+
     let shown = |on: bool, text: fn(DateFormat) -> String| {
         if on {
             text(settings.format)
@@ -47,10 +82,39 @@ pub fn words(settings: &DesktopDate) -> Words {
     Words {
         day: case(system::clock_lines(w!("dddd")).date),
         date: case(shown(settings.show_date, date_line)),
-        time: case(shown(settings.show_time, |_| {
-            format!("- {} -", system::clock_time(false))
-        })),
+        time: case(time),
     }
+}
+
+fn numeric_date() -> Option<(i32, i32, i32)> {
+    let day = system::clock_lines(w!("d")).date.trim().parse().ok()?;
+    let month = system::clock_lines(w!("M")).date.trim().parse().ok()?;
+    let year = system::clock_lines(w!("yyyy")).date.trim().parse().ok()?;
+    Some((day, month, year))
+}
+
+/// Sakamoto's algorithm: 0 = Sunday, 1 = Monday, ..., 6 = Saturday.
+fn vi_weekday(day: i32, month: i32, year: i32) -> &'static str {
+    const NAMES: [&str; 7] = [
+        "Chủ nhật",
+        "Thứ Hai",
+        "Thứ Ba",
+        "Thứ Tư",
+        "Thứ Năm",
+        "Thứ Sáu",
+        "Thứ Bảy",
+    ];
+    const OFFSETS: [i32; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+    let adjusted_year = if month < 3 { year - 1 } else { year };
+    let month_idx = (month - 1).clamp(0, 11) as usize;
+    let index = (adjusted_year
+        + adjusted_year / 4
+        - adjusted_year / 100
+        + adjusted_year / 400
+        + OFFSETS[month_idx]
+        + day)
+        .rem_euclid(7) as usize;
+    NAMES[index]
 }
 
 fn date_line(format: DateFormat) -> String {
@@ -122,6 +186,13 @@ mod tests {
     fn capitals_follow_the_language() {
         assert_eq!(uppercase("salı pazartesi", "tr-TR"), "SALI PAZARTESİ");
         assert_eq!(uppercase("miércoles", "es-PE"), "MIÉRCOLES");
+    }
+
+    #[test]
+    fn vietnamese_weekday_matches_known_dates() {
+        assert_eq!(vi_weekday(1, 1, 2027), "Thứ Sáu");
+        assert_eq!(vi_weekday(2, 1, 2027), "Thứ Bảy");
+        assert_eq!(vi_weekday(3, 1, 2027), "Chủ nhật");
     }
 
     #[test]

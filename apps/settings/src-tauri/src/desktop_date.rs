@@ -1,6 +1,6 @@
 //! The preview and the font of the date on the desktop.
 
-use muelle_config::DesktopDate;
+use muelle_config::{DesktopDate, Language};
 use muelle_shell::desktop_date::{self as date, Words, font};
 use serde::Serialize;
 use std::path::Path;
@@ -20,6 +20,7 @@ pub struct Preview {
 pub async fn desktop_date_preview(
     window: tauri::WebviewWindow,
     settings: DesktopDate,
+    language: Option<Language>,
     aspect: f32,
     area: [f32; 4],
 ) -> Result<Preview, String> {
@@ -33,8 +34,9 @@ pub async fn desktop_date_preview(
             .then(|| date::sample(hwnd, aspect, area));
         let color = date::choose(&settings, sample);
         let [r, g, b] = color;
+        let language = language.unwrap_or(Language::Auto);
         Preview {
-            words: date::words(&settings),
+            words: date::words_for_language(&settings, language),
             color: format!("#{r:02x}{g:02x}{b:02x}"),
             light: date::is_light(color),
         }

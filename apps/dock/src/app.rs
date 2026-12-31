@@ -132,8 +132,8 @@ pub use events::{
     menu_bar_monitor_tick, menu_bar_music_char, menu_bar_music_focus_lost, menu_bar_music_key,
     menu_bar_music_levels_changed, menu_bar_pointer_moved, menu_bar_progress_tick,
     menu_bar_registry_changed, menu_bar_scrolled, menu_bar_seconds_tick, menu_bar_shelf_changed,
-    menu_bar_slider_press, menu_bar_slider_release, menu_bar_tick, menu_bar_tray_changed,
-    menu_bar_tray_context, menu_bar_volume_flush, multi_window_view_dismiss,
+    menu_bar_shelf_notice_tick, menu_bar_slider_press, menu_bar_slider_release, menu_bar_tick,
+    menu_bar_tray_changed, menu_bar_tray_context, menu_bar_volume_flush, multi_window_view_dismiss,
     multi_window_view_middle_click, multi_window_view_press, multi_window_view_release,
     multi_window_view_scroll, multi_window_view_tick, postcard_event, shelf_drag,
 };
@@ -443,6 +443,8 @@ const CMD_START_DESKTOP: u32 = 43;
 const CMD_WINDOW: u32 = 100;
 /// Jump list entries start here, after any window command.
 const CMD_JUMP: u32 = 1000;
+/// The pin of each jump list entry, in the same order.
+const CMD_JUMP_PIN: u32 = 100_000;
 const MENU_WINDOWS: usize = 12;
 const MENU_TITLE_CHARS: usize = 60;
 
@@ -673,6 +675,12 @@ impl PreviewOrder {
     }
 }
 
+/// A jump list entry in a menu.
+struct JumpEntry {
+    target: jumplist::Target,
+    pinned: bool,
+}
+
 enum MenuTarget {
     Weather,
     Clock,
@@ -693,7 +701,7 @@ enum MenuTarget {
         windows: Vec<isize>,
         end_task: Option<PreparedEndTask>,
         /// What each jump list command opens, from `CMD_JUMP` on.
-        jump: Vec<jumplist::Target>,
+        jump: Vec<JumpEntry>,
     },
     Dock,
     /// The date on the desktop.

@@ -223,6 +223,10 @@ impl App {
     /// last until it is read again.
     pub(super) fn open_launch(&mut self, width: f32, height: f32) {
         self.read_start();
+        let (show_pinned, show_recommended) = (
+            self.config.launch_show_pinned,
+            self.config.launch_show_recommended,
+        );
         self.launch = Some(Launch {
             width,
             height,
@@ -238,6 +242,8 @@ impl App {
             confirming: None,
             user: user_name(),
             show_hidden: false,
+            show_pinned,
+            show_recommended,
             hold: None,
         });
         self.list_apps();
@@ -363,9 +369,15 @@ impl App {
 
     /// Brings the launcher's lists up to date with the index.
     pub(super) fn list_apps(&mut self) {
+        let (show_pinned, show_recommended) = (
+            self.config.launch_show_pinned,
+            self.config.launch_show_recommended,
+        );
         let Some(launch) = &mut self.launch else {
             return;
         };
+        launch.show_pinned = show_pinned;
+        launch.show_recommended = show_recommended;
         launch.apps = launchpad::all_apps(&self.apps);
         if !launch.show_hidden {
             let hidden = &self.hidden;

@@ -92,6 +92,7 @@ impl Clock {
             Language::Ko => "ko",
             Language::Fa => "fa",
             Language::Tr => "tr",
+            Language::Vi => "vi",
             Language::It => "it",
             _ => "en",
         };

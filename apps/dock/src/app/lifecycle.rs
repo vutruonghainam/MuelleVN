@@ -533,7 +533,7 @@ pub fn run() -> Result<()> {
         );
         SHOW_HOOK.store(show_hook.0 as isize, Ordering::Relaxed);
         LAST_FRONT.store(tracker::foreground_window(), Ordering::Relaxed);
-        let target: IDropTarget = DropTarget.into();
+        let target: IDropTarget = DropTarget::new(input).into();
         RegisterDragDrop(input, &target).context("inicio: registrar arrastrar/soltar")?;
         DROP_WINDOW.store(input.0 as isize, Ordering::Relaxed);
 

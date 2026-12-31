@@ -9,8 +9,6 @@
 
   Linux support is under development. Read [our letter to Linux users](https://github.com/crafter-station/Muelle/blob/linux-port/LINUX.md).
 
-  **English** · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md) · [Deutsch](README.de.md)
-
 </div>
 
 <img width="1500" height="436" alt="Frame 1116606780" src="https://github.com/user-attachments/assets/3c91b488-214d-453d-a8c2-a9e0dc7f245e" />

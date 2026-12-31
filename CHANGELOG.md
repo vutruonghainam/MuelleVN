@@ -10,7 +10,149 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- On Windows 10, the menu bar's arrow opens the hidden tray icons at once and under the
+  arrow again. Since 0.1.56 they could take seconds, open in the top-left corner, or not
+  open at all (#463).
+- While a Claude Code notice or a menu bar popup is open, the apps beside it take clicks
+  again. Those next to it, up to its height and across the whole screen, were lost.
+- The island always grows into its popup as one piece; the option to turn that off is
+  gone from Settings.
+- **The shelf fills itself**: two new options under the shelf in Settings add new
+  screenshots (saved in `Pictures\Screenshots`, as Win+PrtScn and Snipping Tool do)
+  and new images saved in Downloads to the shelf by themselves, so they can be dragged
+  into another app without looking for them in Explorer. Both are off by default.
+  When one arrives the island tells of it for a moment, with a button that opens the
+  shelf, and the shelf's capsule pulses. On a full shelf the oldest image added this way
+  makes room, never a file you dropped (#483).
+- The shelf now shows the newest file first.
+- **Launchpad sections**: two new switches under *Search and Launchpad* in Settings hide
+  the *Pinned* and *Recommended* sections at the top of Launchpad, so it opens straight on
+  *All apps*. Both stay on by default, and a hidden section keeps its pins and recent
+  files for when it is turned back on.
+- **Pin files from the Dock**: in an icon's right-click menu, each recent or pinned file
+  has a pin at its end that adds it to the app's *Pinned* list or takes it out. It is
+  Windows' own list, so the taskbar shows the same (#487).
+- Drag an app along the others in an open group to change their order. Dragging it away
+  from them still takes it out of the group (#490).
+- With Start or another window opened in front of a full-screen game, the menu bar shows
+  again on that display, as the Dock already did (#482).
+
 ### Español
+
+- En Windows 10, la flecha de la barra superior vuelve a abrir los iconos ocultos de la
+  bandeja al instante y debajo de ella. Desde la 0.1.56 podían tardar segundos, abrirse en
+  la esquina superior izquierda o no abrirse (#463).
+- Con un aviso de Claude Code o un popup de la barra superior abierto, las apps de al lado
+  vuelven a recibir los clics. Se perdían los que caían junto a él, hasta su altura y a
+  todo el ancho de la pantalla.
+- La isla crece siempre con su popup en una sola pieza; la opción de desactivarlo
+  desaparece de Ajustes.
+- **La estantería se llena sola**: dos opciones nuevas bajo la estantería en Ajustes
+  añaden a la estantería las capturas nuevas (guardadas en `Imágenes\Capturas de
+  pantalla`, como hacen Win+ImpPnt y Recortes) y las imágenes nuevas guardadas en
+  Descargas, para arrastrarlas a otra app sin buscarlas en el Explorador. Las dos vienen
+  desactivadas. Cuando llega una, la isla lo avisa un momento, con un botón que abre la
+  estantería, y la cápsula de la estantería late. Con la estantería llena, deja sitio la
+  imagen más antigua añadida así, nunca un archivo que hayas soltado tú (#483).
+- La estantería muestra ahora primero el archivo más nuevo.
+- **Secciones de Launchpad**: dos opciones nuevas en *Búsqueda y Launchpad* de Ajustes
+  ocultan las secciones *Anclado* y *Recomendaciones* de la parte superior de Launchpad,
+  que se abre directamente en *Todo*. Las dos siguen activadas por defecto, y una sección
+  oculta conserva sus anclajes y archivos recientes para cuando se vuelva a activar.
+- **Fija archivos desde el Dock**: en el menú del clic derecho de un icono, cada archivo
+  reciente o fijado tiene al final una chincheta que lo añade a la lista *Fijado* de la
+  app o lo quita. Es la lista del propio Windows, así que la barra de tareas muestra lo
+  mismo (#487).
+- Arrastra una app entre las demás de un grupo abierto para cambiar su orden. Si la alejas
+  de ellas, sale del grupo como hasta ahora (#490).
+- Con Inicio u otra ventana abierta delante de un juego a pantalla completa, la barra
+  superior vuelve a mostrarse en esa pantalla, como ya hacía el Dock (#482).
+
+## [0.1.60]
+
+### English
+
+- **Vietnamese language**: Muelle now supports Vietnamese across the Dock, menu bar,
+  Settings, weather, postcards, and date formatting (#439).
+- **AI usage for background apps**: new *Include background apps* option (off by default)
+  to keep AI usage indicators visible while a supported app runs in the background
+  without an open window (#473).
+- Turning off *Christmas theme* in Settings -> Dock now also removes the winter frost
+  and mist from the glass (#445). Opening a mascot link from the gallery also scrolls
+  Settings straight to the Mascot section.
+- Packaged (`shell:AppsFolder`) icons in the Dock now switch automatically when Windows
+  changes between light and dark mode (#476).
+- Apps installed from Claude Desktop (and other packaged apps whose windows register a
+  separate `AppUserModelID`) now appear under their own Dock icon instead of grouping
+  under Claude (#469).
+- The menu bar's volume no longer opens behind quick settings, or another Windows panel,
+  that was still open: that panel closes first, as with the other icons.
+- The window previews of an app no longer close and open over and over while the
+  pointer rests between its Dock icon and the edge of the screen.
+- Discord and other pinned apps that Windows registers through their Squirrel
+  launcher also keep their dot in the Dock while they stay in the notification area
+  with their window closed.
+- In Intelligent mode the menu bar and the Dock no longer cover desktop icons with
+  Windows' *Auto arrange icons* off either: only the covered ones move, to the nearest
+  free spot, and they go back when Muelle quits or the mode changes.
+- A file dragged over the Dock or the menu bar stays visible under the pointer. It
+  vanished there until it was dropped.
+- The Recycle Bin in the Dock shows at once that a file from the desktop was put in
+  it, and that it was emptied. Its icon stayed as it was until the bin was opened.
+- With the Genie effect, a window that was maximized before and is now smaller no longer
+  stretches to the whole screen when it is minimized or brought back (#464).
+- With the system monitor on, a network driver that does not answer can no longer freeze
+  the Dock and the menu bar: the speed shows a dash until it does.
+- If the Dock ever stops responding, `muelle.log` also says in which Windows or driver
+  library it was, without personal paths.
+
+### Español
+
+- **Idioma vietnamita**: Muelle ahora incluye soporte completo en vietnamita en el Dock,
+  la barra superior, Ajustes, el clima, las postales y el formato de fecha (#439).
+- **Uso de IA en segundo plano**: nueva opción *Incluir apps en segundo plano*
+  (desactivada por defecto) para mantener visibles los indicadores de uso de IA mientras
+  una app compatible sigue ejecutándose sin ventana abierta (#473).
+- Desactivar *Tema de Navidad* en Ajustes -> Dock ahora también quita la escarcha y la
+  niebla invernal del cristal (#445). Al abrir un enlace de mascota desde la galería,
+  Ajustes también desplaza la vista directo a la sección Mascota.
+- Los iconos de apps empaquetadas (`shell:AppsFolder`) en el Dock ahora cambian
+  automáticamente cuando Windows alterna entre modo claro y oscuro (#476).
+- Las apps instaladas desde Claude Desktop (y otras apps empaquetadas cuyas ventanas
+  registran un `AppUserModelID` separado) ahora muestran su propio icono en el Dock en
+  lugar de agruparse bajo Claude (#469).
+- El volumen de la barra superior ya no se abre detrás de los ajustes rápidos, u otro
+  panel de Windows, que siguiera abierto: ese panel se cierra antes, como con los demás
+  iconos.
+- Las vistas previas de las ventanas de una app ya no se cierran y se abren sin parar
+  mientras el puntero está entre su icono del Dock y el borde de la pantalla.
+- Discord y otras apps fijadas que Windows registra a través de su lanzador de
+  Squirrel también conservan su punto en el Dock mientras siguen en el área de
+  notificación con la ventana cerrada.
+- En el modo Inteligente, la barra superior y el Dock tampoco tapan los iconos del
+  escritorio con *Organizar iconos automáticamente* de Windows desactivado: solo se
+  mueven los tapados, al hueco libre más cercano, y vuelven a su sitio al salir de
+  Muelle o cambiar de modo.
+- Un archivo arrastrado sobre el Dock o la barra superior sigue visible bajo el
+  puntero. Antes desaparecía hasta soltarlo.
+- La Papelera del Dock muestra al momento que se ha tirado un archivo del escritorio
+  y que se ha vaciado. Su icono seguía igual hasta abrir la Papelera.
+- Con el efecto genio, una ventana que antes estuvo maximizada y ahora es más pequeña ya
+  no se estira a toda la pantalla al minimizarla ni al recuperarla (#464).
+- Con el monitor del sistema activado, un controlador de red que no responde ya no puede
+  congelar el Dock ni la barra superior: la velocidad muestra una raya hasta que conteste.
+- Si el Dock deja de responder, `muelle.log` también dice en qué biblioteca de Windows o
+  de un controlador estaba, sin rutas personales.
+
+## [0.1.59]
+
+### English
+
+- Installing with WinGet no longer downloads WebView2 (281 MB) when Windows already has it.
+
+### Español
+
+- Instalar con WinGet ya no descarga WebView2 (281 MB) cuando Windows ya lo tiene.
 
 ## [0.1.58]
 

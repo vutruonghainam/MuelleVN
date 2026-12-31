@@ -111,6 +111,7 @@ import { SearchSection } from "./SearchSection";
 import { UpdateBanner } from "./UpdateBanner";
 import { WallpaperGallery } from "./WallpaperGallery";
 import { MascotMaker } from "./MascotMaker";
+import { ShelfAutoRows } from "./ShelfAutoRows";
 import { DockQuoteRows, QuotesCard } from "./QuotesCard";
 import { WeatherSettings } from "./WeatherSettings";
 import {
@@ -393,6 +394,7 @@ export function App() {
           setSection("dock");
           setMakingMascot(true);
           setMascotLink(link);
+          setSpotlightTarget("mascot-maker");
         })
         .catch(logError("mascot link"));
     };
@@ -503,8 +505,10 @@ export function App() {
     animations,
   ]);
 
+  const configLoaded = config !== null;
   useEffect(() => {
-    if (!spotlightTarget || typeof document === "undefined") return;
+    if (!configLoaded || !spotlightTarget || typeof document === "undefined")
+      return;
     const el = document.querySelector(
       `[data-spotlight-target="${spotlightTarget}"]`,
     );
@@ -516,7 +520,7 @@ export function App() {
       setSpotlightTarget(null);
     }, 260);
     return () => window.clearTimeout(settleTimer);
-  }, [spotlightTarget, section, showMascotMaker]);
+  }, [configLoaded, spotlightTarget, section, showMascotMaker, mascotLink]);
 
   const dismissAnnouncement = (id: string) => {
     setDismissedAnnouncements((current) => {
@@ -1876,6 +1880,19 @@ export function App() {
                     onChange={(menuBarIslandAiNoticesSound) => update({ menuBarIslandAiNoticesSound })}
                   />
                 </SubRow>
+                <SubRow
+                  label={t.aiUsageBackground}
+                  hint={t.aiUsageBackgroundHint}
+                  open={config.dockUsage ?? false}
+                >
+                  <Toggle
+                    label={t.aiUsageBackground}
+                    checked={config.aiUsageBackground ?? false}
+                    onChange={(aiUsageBackground) =>
+                      update({ aiUsageBackground })
+                    }
+                  />
+                </SubRow>
                 <Row icon={<DockCardIcon widget="monitor" config={config} />} label={t.dockSystemMonitor} hint={t.dockSystemMonitorHint}>
                   <Toggle
                     label={t.dockSystemMonitor}
@@ -1896,6 +1913,16 @@ export function App() {
                     onChange={(dockShelf) => update({ dockShelf })}
                   />
                 </Row>
+                {/* Here only while the island's shelf, which shows them too, is off. */}
+                <ShelfAutoRows
+                  t={t}
+                  config={config}
+                  update={update}
+                  open={
+                    (config.dockShelf ?? false) &&
+                    !(config.menuBar && (config.menuBarShelf ?? false))
+                  }
+                />
                 <DockQuoteRows t={t} config={config} update={update} />
                 <Row
                   icon={<DockCardIcon widget="accessories" config={config} />}
@@ -2574,6 +2601,13 @@ export function App() {
                     onChange={(menuBarShelf) => update({ menuBarShelf })}
                   />
                 </SubRow>
+                {/* The shelf is shared with the Dock's card: these fill both. */}
+                <ShelfAutoRows
+                  t={t}
+                  config={config}
+                  update={update}
+                  open={config.menuBar && (config.menuBarShelf ?? false)}
+                />
                 <SubRow
                   label={t.menuBarUsageSeparate}
                   hint={t.menuBarUsageSeparateHint}
@@ -2665,17 +2699,6 @@ export function App() {
                       onChange={(menuBarIslandStyle) =>
                         update({ menuBarIslandStyle })
                       }
-                    />
-                  </SubRow>
-                  <SubRow
-                    label={t.menuBarIslandMerged}
-                    hint={t.menuBarIslandMergedHint}
-                    open={islandShown && config.menuBarIslandStyle !== "bubble"}
-                  >
-                    <Toggle
-                      label={t.menuBarIslandMerged}
-                      checked={config.menuBarIslandMerged ?? true}
-                      onChange={(menuBarIslandMerged) => update({ menuBarIslandMerged })}
                     />
                   </SubRow>
                   <SubRow
@@ -2799,6 +2822,19 @@ export function App() {
                       checked={config.menuBarUsageWeekly ?? false}
                       onChange={(menuBarUsageWeekly) =>
                         update({ menuBarUsageWeekly })
+                      }
+                    />
+                  </SubRow>
+                  <SubRow
+                    label={t.aiUsageBackground}
+                    hint={t.aiUsageBackgroundHint}
+                    open={usageShown}
+                  >
+                    <Toggle
+                      label={t.aiUsageBackground}
+                      checked={config.aiUsageBackground ?? false}
+                      onChange={(aiUsageBackground) =>
+                        update({ aiUsageBackground })
                       }
                     />
                   </SubRow>

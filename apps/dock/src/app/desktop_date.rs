@@ -50,6 +50,7 @@ fn texts() -> [&'static str; 3] {
         Language::Zh => ["自定义…", "固定位置", "隐藏"],
         Language::ZhTw => ["自訂…", "固定位置", "隱藏"],
         Language::En | Language::Auto => ["Customize…", "Lock in place", "Hide"],
+        Language::Vi => ["Tùy chỉnh..", "Khóa vị trí", "Ẩn"],
     }
 }
 

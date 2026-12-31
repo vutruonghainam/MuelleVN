@@ -20,6 +20,7 @@ mod ko;
 mod pt;
 mod ru;
 mod tr;
+mod vi;
 mod zh;
 mod zh_tw;
 
@@ -101,6 +102,12 @@ pub struct Strings {
     pub shelf_folder: &'static str,
     /// A dropped file could not be copied.
     pub shelf_failed: &'static str,
+    /// The island's notice when a new capture reaches the shelf by itself.
+    pub shelf_added_screenshot: &'static str,
+    /// The same, for a newly downloaded image.
+    pub shelf_added_image: &'static str,
+    /// The notice's button that opens the shelf.
+    pub shelf_show: &'static str,
     /// A Dock item's tile (#195): the item that opens the colors, then the
     /// colors' menu.
     pub icon_color: &'static str,
@@ -197,6 +204,7 @@ pub fn set_language(language: Language) {
         Language::Ko => UiLanguage::Korean,
         Language::Fa => UiLanguage::Persian,
         Language::Tr => UiLanguage::Turkish,
+        Language::Vi => UiLanguage::Vietnamese,
         Language::It => UiLanguage::Italian,
     };
     let stored = match chosen {
@@ -214,6 +222,7 @@ pub fn set_language(language: Language) {
         UiLanguage::Persian => 11,
         UiLanguage::Turkish => 13,
         UiLanguage::German => 12,
+        UiLanguage::Vietnamese => 16,
         UiLanguage::Italian => 15,
     };
     LANGUAGE.store(stored, Ordering::Relaxed);
@@ -244,6 +253,7 @@ pub fn text() -> &'static Strings {
         11 => &fa::TEXT,
         13 => &tr::TEXT,
         12 => &de::TEXT,
+        16 => &vi::TEXT,
         15 => &it::TEXT,
         _ => &en::TEXT,
     }
@@ -266,6 +276,7 @@ pub fn language() -> Language {
         11 => Language::Fa,
         13 => Language::Tr,
         12 => Language::De,
+        16 => Language::Vi,
         15 => Language::It,
         _ => Language::En,
     }

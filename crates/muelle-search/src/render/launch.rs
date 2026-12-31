@@ -582,6 +582,8 @@ mod tests {
             confirming: None,
             user: "Muelle".into(),
             show_hidden: false,
+            show_pinned: true,
+            show_recommended: true,
             hold: None,
         };
         assert!(!launch.screen().cells.is_empty());

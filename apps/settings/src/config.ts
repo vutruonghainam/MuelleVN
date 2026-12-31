@@ -16,6 +16,7 @@ export type Language =
   | "ko"
   | "fa"
   | "tr"
+  | "vi"
   | "it";
 export type IslandStyle = "notch" | "bubble";
 export type PlayerStyle = "classic" | "card";
@@ -200,6 +201,8 @@ export interface SearchConfig {
   style: SearchStyle;
   launchBlur: boolean;
   launchDim: number;
+  launchShowPinned: boolean;
+  launchShowRecommended: boolean;
   theme: SearchTheme;
   glass: boolean;
   opacity: number;
@@ -339,6 +342,8 @@ export interface Config {
   /** The sky and the temperature in the menu bar, apart from the Dock's card. */
   menuBarWeather?: boolean;
   aiUsage: boolean;
+  /** Keep showing AI usage indicators when a supported app runs in the background without a visible window (#473). */
+  aiUsageBackground?: boolean;
   menuBarMusic: boolean;
   /** Recent default-output levels beside the track title; enabled by default, without PCM capture. */
   menuBarMusicVisualizer?: boolean;
@@ -422,8 +427,6 @@ export interface Config {
   menuBarUsageInnerSpacing?: number;
   /** The player's popup; "classic" unless chosen. */
   menuBarPlayerStyle?: PlayerStyle;
-  /** The notch grows as one piece with its panel; on by default. */
-  menuBarIslandMerged?: boolean;
   menuBarIslandCoverTint?: boolean;
   /** Media and AI usage popups use the island's deep dark surface; on by default. */
   menuBarIslandDarkPopups?: boolean;
@@ -433,6 +436,10 @@ export interface Config {
   menuBarIslandAiNoticesSound?: boolean;
   /** Files dropped on the island are kept as copies to drag elsewhere; off by default. */
   menuBarShelf?: boolean;
+  /** New captures in Pictures\Screenshots go to the shelf; off by default. */
+  shelfAutoScreenshots?: boolean;
+  /** New images in Downloads go to the shelf; off by default. */
+  shelfAutoDownloads?: boolean;
   showIndicators: boolean;
   showRecents: boolean;
   /** A divider between pinned apps and running apps that are not pinned. */
@@ -440,7 +447,7 @@ export interface Config {
   bounceOnOpen: boolean;
   /** The soft highlight that sweeps across the Dock's glass. */
   dockShimmer?: boolean;
-  /** The Santa hat and the snow on the Dock; the frost on its glass stays. */
+  /** The Santa hat, snow, and glass frost on the Dock. */
   holidayTheme?: boolean;
   /** The day, the date and the time on the desktop. */
   desktopDate?: DesktopDate;

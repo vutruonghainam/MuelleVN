@@ -10,6 +10,7 @@ mod programs;
 mod switching;
 mod tooltip;
 
+pub use flyouts::dismiss_open_panel;
 pub use focus::{PanelFocus, take_focus_from_panel};
 pub use hidden_icons::{
     close_hidden_icons, follow_hidden_icons, hidden_icons_lost_focus, hidden_icons_open,

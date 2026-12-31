@@ -38,7 +38,7 @@ use windows::{
     core::{BOOL, PWSTR, w},
 };
 
-pub(crate) const APPS_FOLDER: &str = "shell:AppsFolder\\";
+pub const APPS_FOLDER: &str = "shell:AppsFolder\\";
 const FRAME_HOST_CLASS: &str = "ApplicationFrameWindow";
 /// The window class of a UWP or shell surface outside an app frame.
 const CORE_WINDOW_CLASS: &str = "Windows.UI.Core.CoreWindow";
@@ -108,6 +108,22 @@ impl WindowTracker {
         {
             self.app_ids.insert(hwnd, id);
             return true;
+        }
+        if let Some(current) = self.app_ids.get(&hwnd)
+            && current.starts_with(APPS_FOLDER)
+            && let Some(aumid) = window_aumid(HWND(hwnd as *mut _))
+        {
+            let current_aumid = current.strip_prefix(APPS_FOLDER).unwrap_or(current);
+            if !aumid.eq_ignore_ascii_case(current_aumid) {
+                let mut pid = 0u32;
+                // SAFETY: Read-only lookup; a closed window leaves `pid` 0.
+                unsafe { GetWindowThreadProcessId(HWND(hwnd as *mut _), Some(&mut pid)) };
+                let image = (pid != 0).then(|| process_image(pid)).flatten();
+                if crate::pins::is_separate_packaged_app(&aumid, image.as_deref()) {
+                    self.app_ids.insert(hwnd, format!("{APPS_FOLDER}{aumid}"));
+                    return true;
+                }
+            }
         }
         false
     }
@@ -354,8 +370,8 @@ pub fn process_of(app_id: &str) -> Option<u32> {
     }
 }
 
-/// The app a process belongs to, from the process alone: its package's app, or
-/// its program.
+/// The app a process belongs to, from the process alone: its package's app, the
+/// one its Squirrel launcher registered (Discord), or its program.
 #[must_use]
 pub fn process_app_id(pid: u32) -> Option<String> {
     // SAFETY: The handle is closed before leaving the block.
@@ -365,7 +381,10 @@ pub fn process_app_id(pid: u32) -> Option<String> {
         let _ = CloseHandle(process);
         packaged
     };
-    packaged.or_else(|| process_image(pid).map(|image| program_id(&image)))
+    packaged.or_else(|| {
+        let image = process_image(pid)?;
+        Some(squirrel_window_identity(&image).unwrap_or_else(|| program_id(&image)))
+    })
 }
 
 /// The app a process of a package belongs to. `None` for other programs.
@@ -476,8 +495,8 @@ pub fn keep_below(hwnd: isize, strip: RECT) {
     }
 }
 
-/// Where a window that has just started minimizing was on screen, which by
-/// then it no longer says itself: it is already at -32000.
+/// Where a window that is about to minimize, or has just started to, was on
+/// screen. Once it started it no longer says so itself: it is at -32000.
 ///
 /// Returns the whole window, invisible resize borders included (where its
 /// live thumbnail goes), and the part that was visible on screen (what the
@@ -496,13 +515,21 @@ pub fn rect_before_minimize(hwnd: isize, last_seen: Option<RECT>) -> Option<(REC
         UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
     };
     let window = HWND(hwnd as *mut _);
+    // The hook asks right before the minimize, with the window still in place.
+    // "Restore to maximized" only counts once minimized: until then it may be
+    // left from an earlier minimize, before the window was made smaller (#464).
+    if let Some((rect, false)) = screen_rect(hwnd) {
+        return Some((rect, rect));
+    }
     let mut placement = WINDOWPLACEMENT {
         length: size_of::<WINDOWPLACEMENT>() as u32,
         ..Default::default()
     };
     // SAFETY: The structure has its size initialized and lives for the call.
     unsafe { GetWindowPlacement(window, &mut placement) }.ok()?;
-    if placement.flags.0 & WPF_RESTORETOMAXIMIZED.0 == 0 {
+    // SAFETY: Read-only query on a window handle.
+    let maximized = unsafe { IsZoomed(window) }.as_bool();
+    if !maximized && placement.flags.0 & WPF_RESTORETOMAXIMIZED.0 == 0 {
         let rect = last_seen.or_else(|| normal_rect(hwnd))?;
         return Some((rect, rect));
     }
@@ -939,7 +966,9 @@ fn resolve_app_id(hwnd: HWND) -> ResolvedApp {
         }
 
         let resolved = if let Some(id) = packaged_app_id(process) {
-            ResolvedApp::Id(id)
+            ResolvedApp::Id(packaged_window_identity(id, window_aumid(hwnd), |aumid| {
+                crate::pins::is_separate_packaged_app(aumid, image.as_deref())
+            }))
         } else if let Some(image) = image {
             // A Control Panel item rundll32.exe runs is its own app.
             ResolvedApp::Id(
@@ -952,6 +981,24 @@ fn resolve_app_id(hwnd: HWND) -> ResolvedApp {
         };
         let _ = CloseHandle(process);
         resolved
+    }
+}
+
+fn packaged_window_identity(
+    package_id: String,
+    window_aumid: Option<String>,
+    is_separate: impl FnOnce(&str) -> bool,
+) -> String {
+    let package_aumid = package_id.strip_prefix(APPS_FOLDER).unwrap_or(&package_id);
+    match window_aumid {
+        Some(aumid)
+            if !aumid.is_empty()
+                && !aumid.eq_ignore_ascii_case(package_aumid)
+                && is_separate(&aumid) =>
+        {
+            format!("{APPS_FOLDER}{aumid}")
+        }
+        _ => package_id,
     }
 }
 

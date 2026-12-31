@@ -34,7 +34,7 @@ for (const file of readdirSync(source).filter((name) => /\.tsx?$/.test(name))) {
     }),
   );
 }
-const texts = Object.fromEntries(["en", "es", "fr", "de", "zh", "zh-TW", "hi", "ar", "bn", "pt", "ru", "ko", "fa", "tr", "it"].map((language) => [
+const texts = Object.fromEntries(["en", "es", "fr", "de", "zh", "zh-TW", "hi", "ar", "bn", "pt", "ru", "ko", "fa", "tr", "it", "vi"].map((language) => [
   language, JSON.parse(readFileSync(path.join(source, "i18n", `${language}.json`), "utf8")),
 ]));
 const base = {
@@ -76,6 +76,8 @@ const base = {
     style: "spotlight",
     launchBlur: true,
     launchDim: 30,
+    launchShowPinned: true,
+    launchShowRecommended: true,
     theme: "dock",
     glass: true,
     opacity: 80,
@@ -1080,11 +1082,11 @@ test("retired Windows status-item overrides expose no controls and create no sav
             texts[language].menuBarUsageSeparate,
             texts[language].islandHoverExpand,
             texts[language].musicVisualizer,
-            texts[language].menuBarIslandMerged,
             texts[language].menuBarIslandCoverTint,
             texts[language].menuBarIslandDarkPopups,
             texts[language].menuBarUsagePercent,
             texts[language].menuBarUsageWeekly,
+            texts[language].aiUsageBackground,
             texts[language].menuBarUsageManualSpacing,
           ],
         );
@@ -1475,11 +1477,6 @@ test("the player design and the merged island show only where they apply, and ea
                 state,
               );
               assert.equal(
-                Boolean(row(view, t.menuBarIslandMerged)?.props.open),
-                islandShown && menuBarIslandStyle !== "bubble",
-                state,
-              );
-              assert.equal(
                 Boolean(row(view, t.menuBarIslandDarkPopups)?.props.open),
                 islandShown || usageSeparate,
                 state,
@@ -1496,13 +1493,11 @@ test("the player design and the merged island show only where they apply, and ea
       );
     assert.equal(control(t.menuBarPlayerStyle).props.value, "classic");
     assert.deepEqual(control(t.menuBarPlayerStyle).props.options.map((option) => option.value), ["classic", "card"]);
-    assert.equal(control(t.menuBarIslandMerged).props.checked, true);
     assert.equal(control(t.menuBarIslandDarkPopups).props.checked, true);
     assert.equal(control(t.menuBarIslandAiNotices).props.checked, true);
     assert.equal(control(t.menuBarShelf).props.checked, false);
     for (const [label, value, patch] of [
       [t.menuBarPlayerStyle, "card", { menuBarPlayerStyle: "card" }],
-      [t.menuBarIslandMerged, false, { menuBarIslandMerged: false }],
       [t.menuBarIslandDarkPopups, false, { menuBarIslandDarkPopups: false }],
       [t.menuBarIslandAiNotices, true, { menuBarIslandAiNotices: true }],
       [t.menuBarShelf, true, { menuBarShelf: true }],
@@ -1932,12 +1927,42 @@ test("a mascot chosen on the site is shown before it is used, also with the masc
     undefined,
     { mascotLink: link },
   );
-  const unmount = await view.mount();
+  const prevDocument = globalThis.document;
+  const scrollCalls = [];
+  const fakeAnchor = {
+    scrollIntoView(opts) {
+      scrollCalls.push(opts);
+    },
+  };
+  globalThis.document = {
+    querySelector(selector) {
+      if (selector === '[data-spotlight-target="mascot-maker"]') {
+        return {
+          closest(parentSelector) {
+            return parentSelector === ".subrow" ? fakeAnchor : null;
+          },
+          scrollIntoView(opts) {
+            scrollCalls.push(opts);
+          },
+        };
+      }
+      return null;
+    },
+  };
+  let unmount = await view.mount();
   const maker = () =>
     [...elements(view.body())].find((node) => "onUse" in node.props);
   try {
     await settle();
+    unmount();
+    unmount = await view.mount();
     assert.equal(maker()?.props.link, link);
+    assert.ok(
+      scrollCalls.length >= 1 &&
+        scrollCalls[0].behavior === "smooth" &&
+        scrollCalls[0].block === "center",
+      "opening a mascot deep link scrolls directly to the mascot section",
+    );
     view.fire(32);
     await settle();
     assert.deepEqual(
@@ -1958,6 +1983,7 @@ test("a mascot chosen on the site is shown before it is used, also with the masc
     ]);
   } finally {
     unmount();
+    globalThis.document = prevDocument;
   }
 });
 
@@ -4274,5 +4300,43 @@ test("sidebar feature spotlight guides users to new features, supports minimalis
     }
   } finally {
     globalThis.document = prevDocument;
+  }
+});
+
+test("aiUsageBackground is off by default and persists from Island and Dock usage controls", async () => {
+  const island = fixture("island", {
+    menuBar: true,
+    aiUsage: true,
+    aiUsageBackground: false,
+  });
+  const unmountIsland = await island.mount();
+  try {
+    const toggle = [...elements(island.body())].find(
+      (node) =>
+        node.props?.label === texts.en.aiUsageBackground &&
+        "checked" in node.props,
+    );
+    assert.ok(toggle, "toggle is rendered in the Island AI usage card");
+    assert.equal(toggle.props.checked, false);
+    island.change(texts.en.aiUsageBackground, true);
+    island.fire(32);
+    await settle();
+    assert.deepEqual(island.calls, [{ aiUsageBackground: true }]);
+  } finally {
+    unmountIsland();
+  }
+
+  const dock = fixture("dock", {
+    dockUsage: true,
+    aiUsageBackground: false,
+  });
+  const unmountDock = await dock.mount();
+  try {
+    dock.change(texts.en.aiUsageBackground, true);
+    dock.fire(32);
+    await settle();
+    assert.deepEqual(dock.calls, [{ aiUsageBackground: true }]);
+  } finally {
+    unmountDock();
   }
 });

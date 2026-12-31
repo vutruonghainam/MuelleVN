@@ -87,6 +87,7 @@ export function DesktopDateSettings({
       {fonts ? <style>{fontFaces(fonts)}</style> : null}
       <DatePreview
         date={date}
+        language={config.language}
         place={place}
         texts={t}
         wallpaper={wallpaper}
@@ -333,6 +334,7 @@ function fontFaces(fonts: DateFonts): string {
 /** The user's own display in small: the date can be dragged here too. */
 function DatePreview({
   date,
+  language,
   place,
   texts: t,
   wallpaper,
@@ -340,6 +342,7 @@ function DatePreview({
   onMove,
 }: {
   date: DesktopDate;
+  language: Config["language"];
   place: DesktopDatePlace;
   texts: Texts;
   wallpaper: string | null;
@@ -365,7 +368,7 @@ function DatePreview({
         text.current?.getBoundingClientRect(),
       ];
       if (!outer || !inner || outer.width === 0) return;
-      desktopDatePreview(date, aspect, [
+      desktopDatePreview(date, language, aspect, [
         (inner.left - outer.left) / outer.width,
         (inner.top - outer.top) / outer.height,
         (inner.right - outer.left) / outer.width,
@@ -381,7 +384,7 @@ function DatePreview({
       window.clearTimeout(timer);
     };
     // The words have a size only once written, and that is what is measured.
-  }, [settings, place.x, place.y, wallpaper, fonts, native === null]);
+  }, [settings, language, place.x, place.y, wallpaper, fonts, native === null]);
 
   const drag = (event: PointerEvent) => {
     const box = stage.current?.getBoundingClientRect();

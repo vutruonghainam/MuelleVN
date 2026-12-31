@@ -100,7 +100,14 @@ impl App {
             Some(widget) => widget,
             empty => empty.insert(Widget::new(&self.gfx, settings.locked)?),
         };
-        widget.show(&self.gfx, settings, place, &monitor, monitor.scale)?;
+        widget.show(
+            &self.gfx,
+            settings,
+            self.config.language,
+            place,
+            &monitor,
+            monitor.scale,
+        )?;
         if fresh && needs_sample(settings) {
             let _ = widget.wallpaper_changed();
             widget.read_wallpaper(&monitor);

@@ -558,11 +558,13 @@ export const DESKTOP_DATE_PLACE: DesktopDatePlace = {
 /** `area`: the text's left, top, right and bottom, from 0 to 1 of the display. */
 export const desktopDatePreview = (
   settings: DesktopDate,
+  language: Language,
   aspect: number,
   area: number[],
 ) =>
   invoke<DesktopDatePreview>("desktop_date_preview", {
     settings,
+    language,
     aspect,
     area,
   });

@@ -11,9 +11,11 @@ use std::{
 };
 
 use anyhow::Result;
-use muelle_config::{DATE_PLACE_STEPS, DateAlign, DateFont, DesktopDate, DesktopDatePlace};
+use muelle_config::{
+    DATE_PLACE_STEPS, DateAlign, DateFont, DesktopDate, DesktopDatePlace, Language,
+};
 use muelle_shell::{
-    desktop_date::{self as date, Sample, Words, words},
+    desktop_date::{self as date, Sample, Words, words_for_language},
     system::{self, Monitor},
     tracker,
 };
@@ -112,6 +114,7 @@ pub struct Widget {
 struct Drawn {
     words: Words,
     settings: DesktopDate,
+    language: Language,
     ink: [u8; 3],
     scale: f32,
     width: i32,
@@ -174,11 +177,12 @@ impl Widget {
         &mut self,
         gfx: &Gfx,
         settings: &DesktopDate,
+        language: Language,
         place: &DesktopDatePlace,
         monitor: &Monitor,
         scale: f32,
     ) -> Result<()> {
-        self.draw(gfx, settings, monitor, scale)?;
+        self.draw(gfx, settings, language, monitor, scale)?;
         if !dragging() {
             let (x, y) = corner(
                 place,
@@ -219,12 +223,14 @@ impl Widget {
         &mut self,
         gfx: &Gfx,
         settings: &DesktopDate,
+        language: Language,
         monitor: &Monitor,
         scale: f32,
     ) -> Result<()> {
         let wanted = Drawn {
-            words: words(settings),
+            words: words_for_language(settings, language),
             settings: settings.clone(),
+            language,
             ink: date::choose(settings, self.sample),
             scale,
             width: monitor.screen.right - monitor.screen.left,

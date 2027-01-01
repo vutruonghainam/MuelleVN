@@ -28,3 +28,24 @@ jobs:
           git fetch upstream main
           git merge --no-ff --no-edit upstream/main
           git push origin main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Auto-translate README.md to README.vi.md
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+        run: python .github/scripts/translate_readme.py
+
+      - name: Commit and push README.vi.md if changed
+        run: |
+          if git diff --quiet README.vi.md && [ -z "$(git status --porcelain README.vi.md)" ]; then
+            echo "No changes to README.vi.md."
+            exit 0
+          fi
+          git add README.vi.md
+          git commit -m "docs: auto-translate README.vi.md from README.md"
+          git push origin main
